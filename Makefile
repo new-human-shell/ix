@@ -1,4 +1,4 @@
-words := tiny network universal conveniences   plan run chroot iso again clean
+ix := tiny network universal conveniences  plan get run chroot iso again clean
 MAKEFLAGS += -s
-.PHONY: $(words)
-$(words) &: ; @etc/mk $(MAKECMDGOALS)
+.PHONY: $(ix)
+$(ix) &: ; @bin/mk $(MAKECMDGOALS)

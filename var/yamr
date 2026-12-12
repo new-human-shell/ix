@@ -1,0 +1,52 @@
+The length of the word is the size of the system.
+
+    make tiny           4   write and rebuild C
+    make network        7   get on the network
+    make universal      9   work with an agent
+    make conveniences  12   install things, including ix
+
+make alone builds nine. Append plan, get, chroot, run or iso to a name.
+plan reads logos. get stops at src. clean removes mnt. again runs the
+native bootstrap in a chroot and defaults to four.
+
+One line, one package. The first column names a directory. The second
+tells us where to get it. The order is the installation order. Use a
+trusted URL. A build runs with your privileges. Run make as yourself.
+
+A package can bring root/ ready to copy. Otherwise we run ./build or
+make install to fill $DESTDIR. A lone executable goes in /bin.
+
+When upstream needs help, write one executable script in etc/ named
+after the first column. It takes the place of ./build. It starts in
+src/<name> with $IX pointing here. A single download is .download.
+A package can finish the copy with ./install on the combined tree.
+
+A changed URL gets a new directory. To refresh an unchanged URL, move
+its directory out of src. To recompile a source package, move its root
+out of the way. Save your work elsewhere. Every assembly replaces mnt.
+
+The first twelve live at github.com/notarealdeveloper/ix-pkgs. Each
+branch is one installable package. For example srcs brings Git and Make.
+The first three follow man 1, 2, 3.
+
+On x86-64 Linux use GNU Make 4.3+, sh, Git, curl, tar and cpio. These
+source packages use Bash, a native Linux build environment, musl-gcc,
+pkg-config, flex, bison, bc, Perl, patch, libelf headers, gzip, xz and
+zstd. Use a path without spaces. run uses qemu-system-x86_64. chroot
+uses unprivileged user namespaces and overlayfs. iso writes a live disk
+to mnt/boot/ix.iso. For the first three systems put the host iso command
+on PATH. Twelve supplies it. Boot the keyboard entry on a local console.
+
+In four try bootstrap, bug, kernel, kernel main and kernel next.
+The first rebuilds a subset of musl, TinyCC twice and Toybox. The last
+three mark the way to a kernel built with TinyCC. We still use a host
+compiler for Linux. Recheck the VLA bug on mob before sending it upstream.
+
+For Wi-Fi add SETUPWIFI=1 to the kernel command line on supported hardware.
+In nine try codex login --device-auth.
+In twelve try cd ix && RAM=192 make tiny run. Then exit twice.
+
+Twelve carries a map of its own files. It can make another twelve offline
+without packing a second copy of itself. Give the outer guest 4 GiB or
+more. This reassembles installed packages. Full native recompilation
+remains open.

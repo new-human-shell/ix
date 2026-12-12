@@ -1,0 +1,86 @@
+#!/bin/sh
+set -eu
+die() { echo "ix: $*" >&2; exit 1; }
+
+system= action=
+for word do
+    case $word in
+        tiny|network|universal|conveniences)
+            [ -z "$system" ] || die 'choose one system'
+            system=$word ;;
+        *)  [ -z "$action" ] || die 'choose one action'
+            action=$word ;;
+    esac
+done
+case $action in
+    clean) rm -rf mnt; exit ;;
+    again) system=${system:-tiny} ;;
+esac
+system=${system:-universal}
+
+plan() {
+    awk -v n="${#system}" '
+        !NF || $1 ~ /^#/ {next}
+        $1 !~ /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ || seen[$1]++ {exit 1}
+        $2 !~ /^(https?|file):\/\// || (NF > 2 && $3 !~ /^#/) {exit 1}
+        {print; if (++i == n) exit}
+        END {if (i != n) exit 1}
+    ' logos || die "expected ${#system} distinct names and URLs"
+}
+if [ "$action" = plan ]; then plan; exit; fi
+
+export IX=$PWD
+unset MAKEFLAGS MFLAGS
+mkdir -p src
+plan > src/.plan
+while read -r name url rest; do bin/get "$name" "$url"; done < src/.plan
+[ "$action" != get ] || exit 0
+
+build() (
+    cd "src/$1"
+    echo "build $1"
+    export DESTDIR=$PWD/.root
+    rm -rf .root
+    mkdir .root
+    if [ -x "$IX/etc/$1" ]; then "$IX/etc/$1"
+    elif [ -x build ]; then ./build
+    elif [ -f .download ]; then
+        mkdir .root/bin
+        install .download ".root/bin/$1"
+    else make install DESTDIR="$DESTDIR"
+    fi || die "cannot build $1 in src/$1"
+    mv .root root
+)
+
+export DESTDIR=$IX/src/.mnt
+rm -rf src/.mnt
+mkdir src/.mnt
+while read -r name rest; do
+    pkg=src/$name
+    [ -d "$pkg/root" ] || build "$name" </dev/null
+    cp -a "$pkg/root/." "$DESTDIR/"
+    if [ -x "$pkg/install" ]; then (cd "$pkg" && ./install) </dev/null; fi
+done < src/.plan
+rm -rf mnt
+mv src/.mnt mnt
+
+case $action in
+    '')     exit ;;
+    chroot) exec bin/enter mnt ;;
+    again)  exec bin/enter mnt /bin/bootstrap ;;
+esac
+
+cd mnt
+mkdir -p boot
+find . ! -path './boot/initrd' | cpio -o -H newc -R 0:0 > boot/initrd
+case $action in
+    run) net=none
+         args=
+         if [ -f boot/cmdline ]; then args=$(cat boot/cmdline); fi
+         if [ "${#system}" -ge 7 ]; then net=user,model=e1000; fi
+         exec qemu-system-x86_64 -cpu max -m "${RAM:-3072}" -no-reboot \
+             -nographic -nic "$net" -device virtio-rng-pci \
+             -kernel boot/linux -initrd boot/initrd \
+             -append "console=ttyS0 quiet $args ${APPEND:-}" ;;
+    iso) PATH=$PWD/bin:$PATH exec iso --keyboard boot/linux boot/initrd boot/ix.iso ;;
+esac

@@ -1,7 +1,0 @@
-apk a8d6464152f823b28d80876142649bfddd8ac7959b5c24be9f8f7f2b5e2421dc
-apk 3779d8b0dfac33f82fd4ca0749318066e6beabe77cd788aa2d9f502e74a87b07 libexpat-2.11.0-r0
-apk 2919897914820f42a17a8d7d37df310d2dfad1c82ebe5f539cc5c765f916752a pcre2-10.49-r0
-apk a916626a876f64c6b6fb32a6bf0fa93351d09fae0aa7684135642390da647e60 make-4.4.1-r4
-cp -a usr/bin/. "$root/bin/"
-cp -a usr/lib/{libpcre2-8,libexpat}.so.* "$root/usr/lib/"
-cp -a usr/{libexec,share} "$root/usr/"

@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+name=$1 url=$2
+case $name in ''|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_-]*) exit 1;; esac
+cd src
+if [ -f "$name/.url" ] && [ "$(cat "$name/.url")" = "$url" ]; then exit; fi
+
+echo "get $name"
+tmp=$(mktemp -d .get.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+pkg=$tmp/pkg
+
+if GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$url" HEAD >/dev/null 2>&1; then
+    git clone -q --depth 1 "$url" "$pkg"
+else
+    file=$tmp/file
+    curl -fsSL --retry 2 "$url" -o "$file"
+    mkdir "$pkg"
+    if tar tf "$file" >/dev/null 2>&1; then
+        tar xf "$file" -C "$pkg"
+    elif unzip -tq "$file" >/dev/null 2>&1; then
+        unzip -q "$file" -d "$pkg"
+    else
+        mv "$file" "$pkg/.download"
+    fi
+    set -- "$pkg"/*
+    if [ "$#" = 1 ] && [ -d "$1" ] && [ "${1##*/}" != root ]; then pkg=$1; fi
+fi
+
+printf '%s\n' "$url" > "$pkg/.url"
+if [ -d "$name" ]; then mv "$name" "$tmp/old"; fi
+mv "$pkg" "$name"
