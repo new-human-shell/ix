@@ -1,12 +1,12 @@
-coreutil    https://landley.net/toybox/downloads/toybox-0.8.15.tar.gz                   # man 1 is coreutils, line one
-oskernel    https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz             # man 2 is syscalls, so kernel
-language    https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz          # man 3 is libc, you get it...
-compiler    https://codeload.github.com/TinyCC/tinycc/tar.gz/                           # iv: now self-hosting # AGENTS: need a shorter url, fork it
-curl        https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/curl-8.23.0-r0.apk  # 5
-cert        https://curl.se/ca/cacert-2026-11-05.pem                                    # 6
-wifi        https://w1.fi/releases/wpa_supplicant-2.12.2.tar.gz                         # 7: now network enabled
-git         https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/git-2.54.1-r0.apk   # 8
-ied         https://tinyurl.com/mvhkpdn4                                                # ix: intelligent editor, now intelligence enabled # AGENTS: shorter url
-nix         https://releases.nixos.org/nix/nix-2.36.0/nix-2.36.0-x86_64-linux.tar.xz    # a: package manager to manage a prefix, keep / for ourselves
-emu         https://tinyurl.com/3h7h3dud                                                # b: emulate system # AGENTS: need shorter url than yours
-sys         https://cdn.kernel.org/pub/linux/utils/boot/syslinux/syslinux-6.03.tar.xz   # c: iso, boot, install, so we can switch to ix permanently
+core    https://landley.net/toybox/downloads/toybox-0.8.15.tar.gz                   # 1: man 1 is coreutils so line one
+unix    https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz             # 2: man 2 is syscalls, so line two
+lang    https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz          # 3: man 3 is libc you get the idea
+comp    https://codeload.github.com/TinyCC/tinycc/tar.gz/                           # 4: iv: system is now self-hosting # AGENTS: need a shorter url than yours
+cert    https://curl.se/ca/cacert-2026-11-05.pem                                    # 5: cert: necessary evil
+http    https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/curl-8.23.0-r0.apk  # 6: http: download goods
+wifi    https://w1.fi/releases/wpa_supplicant-2.12.2.tar.gz                         # 7: vii: now net enabled
+srcs    https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/git-2.54.1-r0.apk   # 8: we now git clone git           # AGENTS get this from upstream git repo
+edit    https://tinyurl.com/mvhkpdn4                                                # 9: ix: superintelligent           # AGENTS: need shorter url than yours
+pkgs    https://releases.nixos.org/nix/nix-2.36.0/nix-2.36.0-x86_64-linux.tar.xz    # a: nix can get a prefix           # AGENTS: just a prefix, optional pkg mgr
+qemu    https://tinyurl.com/3h7h3dud                                                # b: emulate a new system           # AGENTS: need shorter url than yours
+boot    https://cdn.kernel.org/pub/linux/utils/boot/syslinux/syslinux-6.03.tar.xz   # c: boot & install & use
