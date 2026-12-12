@@ -1,0 +1,45 @@
+#!/bin/bash
+set -eu
+
+pkg=$PWD
+dst=$(realpath "${DESTDIR:?}")
+cd "$dst"
+mkdir -p bin dev etc home/ix mnt proc root run sys tmp usr/{lib,src} var
+chmod 1777 tmp
+chmod 700 root home/ix
+ln -s bin sbin
+ln -s ../bin usr/bin
+ln -s ../bin usr/sbin
+ln -s usr/lib lib
+ln -s ../run var/run
+printf '%s\n' root:x:0:0:root:/root:/bin/sh ix:x:1000:1000:ix:/home/ix:/bin/sh > etc/passwd
+printf '%s\n' root:x:0: tty:x:5: ix:x:1000: > etc/group
+echo '127.0.0.1 localhost ix' > etc/hosts
+touch etc/resolv.conf
+install "$pkg/init" .
+
+cd "$pkg/src"
+rm -rf obj
+mkdir -p obj/headers
+cp -a tree/. obj/
+cd obj
+for inc in /usr/include/{linux,asm-generic,mtd,scsi} /usr/include/{,x86_64-linux-gnu/}asm; do
+    if [[ -d $inc ]]; then ln -sfn "$inc" headers/; fi
+done
+export CFLAGS="-idirafter $PWD/headers"
+export CC=musl-gcc LDFLAGS=-static CPUS=${JOBS:-4}
+printf 'CONFIG_%s=y\n' SH ROUTE STTY VI TR AWK DHCP DHCPD > options
+make defconfig KCONFIG_ALLCONFIG=options
+make toybox
+install toybox "$dst/bin"
+for name in $(./toybox); do
+    case $name in sha*sum) continue;; esac
+    ln -s toybox "$dst/bin/$name"
+done
+
+src=$dst/usr/src/toybox
+mkdir -p "$src/generated"
+cp -a LICENSE lib main.c toys toys.h .config "$src/"
+cp generated/*.h "$src/generated/"
+sed -n '/^FILES="/,/^"$/p' generated/build.sh | sed '1d;$d' > "$src/files"
+grep -qw main.c "$src/files"

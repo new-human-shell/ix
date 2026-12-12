@@ -1,0 +1,111 @@
+#!/bin/sh
+# The same interactive session in a VM and in a chroot.
+if [ "$(id -u)" != 0 ]; then
+  export HOME=/home/ix USER=ix SHELL=/bin/sh PATH=/bin:/usr/bin:/sbin
+  export TERM=${TERM:-xterm-256color} LANG=C.UTF-8 EDITOR=vi PS1='ix $ '
+  cd "$HOME" || exit 1
+  if [ -d /nix ]; then
+    export IX_PROFILE=/nix/var/nix/profiles/ix
+    export PATH="$PATH:/nix/bin:$IX_PROFILE/bin"
+  fi
+  if [ -x /bin/codex ]; then
+    export SSL_CERT_FILE=/etc/ssl/cert.pem CODEX_HOME=$HOME/.codex
+    mkdir -m 700 -p "$CODEX_HOME"
+  fi
+  echo "ix   $(uname -r)   $(uname -m)"
+  [ ! -x /bin/bug ] || echo 'Try bootstrap, bug or kernel'
+  [ ! -x /bin/codex ] || echo 'codex login --device-auth'
+  if [ -d /usr/src/ix ]; then
+    [ -e ix ] || cp -R /usr/src/ix .
+    echo 'cd ix && make tiny run'
+  fi
+  exec /bin/sh -i
+fi
+
+# Linux starts here as PID 1.
+export PATH=/bin:/usr/bin:/sbin
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o mode=0620,gid=5 devpts /dev/pts
+mount -t tmpfs -o mode=1777 tmpfs /dev/shm
+ln -s /proc/self/fd /dev/fd
+ln -s /proc/self/fd/0 /dev/stdin
+ln -s /proc/self/fd/1 /dev/stdout
+ln -s /proc/self/fd/2 /dev/stderr
+hostname ix
+touch /etc/resolv.conf
+ifconfig lo 127.0.0.1 up
+if [ -x /etc/wifi-lease ]; then
+  echo '1000 1000' > /proc/sys/net/ipv4/ping_group_range
+  for nic in /sys/class/net/*; do
+    [ -e "$nic/device" ] && [ ! -e "$nic/phy80211" ] || continue
+    nic=${nic##*/}
+    ifconfig "$nic" up || continue
+    mkdir -p "/run/ix-wifi-$nic"
+    dhcp -n -t 2 -i "$nic" -s /etc/wifi-lease &&
+      [ -s "/run/ix-wifi-$nic/ip" ] && break
+  done
+fi
+
+# An explicit request to keep work must never silently fall back to RAM.
+stop() {
+  echo 'ix: cannot mount persistent storage, stopping'
+  sync
+  reboot -f
+  exit 1
+}
+# Set ownership on the shipped seed only. A kept store already belongs to ix.
+[ ! -d /nix ] || chown -R 1000:1000 /nix
+if [ "$KEEP" = 1 ]; then
+  mount -t ext4 -o nodev,nosuid /dev/vda /mnt || stop
+  chmod 700 /mnt || stop
+  mkdir -p -m 700 /mnt/ix || stop
+  mount --bind /mnt/ix /home/ix || stop
+  if [ -d /nix ]; then
+    if [ ! -d /mnt/nix ]; then
+      cp -aT /nix /mnt/seed && mv /mnt/seed /mnt/nix || stop
+    fi
+    mount --bind /mnt/nix /nix || stop
+  fi
+  echo 'Keeping /home/ix and any Nix store on /dev/vda'
+elif [ -d /usr/src/ix ]; then
+  mount -t tmpfs -o mode=0700,size=80% tmpfs /home/ix || stop
+fi
+if [ "$KEEP" != 1 ] && [ -x /bin/burn ]; then
+  case "$DISK" in
+    */*) ;;
+    vd?|sd?|nvme?n?)
+      for t in 1 2 3 4 5; do
+        [ -b "/dev/$DISK" ] && break
+        sleep 1
+      done
+      if [ -d "/sys/block/$DISK" ] && [ -b "/dev/$DISK" ]; then
+        chown 1000 "/dev/$DISK"
+      fi ;;
+  esac
+fi
+chown 1000:1000 /home/ix
+
+tty=/dev/console
+for console in $(cat /sys/class/tty/console/active); do tty=/dev/$console; done
+if [ "$tty" = /dev/tty0 ]; then tty=/dev/tty1; fi
+if [ "$tty" = /dev/ttyS0 ]; then
+  export TERM=xterm-256color
+  stty rows ${ROWS:-24} cols ${COLS:-80} <"$tty"
+fi
+if [ "$SETUPWIFI" = 1 ] && [ -x /bin/setup-wifi ]; then
+  setsid -cw /bin/setup-wifi <"$tty" >"$tty" 2>&1
+fi
+chown 1000:5 "$tty"
+setsid -cw su ix /init <"$tty" >"$tty" 2>&1
+sync
+if [ "$KEEP" = 1 ]; then
+  [ ! -d /nix ] || umount /nix
+  umount /home/ix
+  umount /mnt
+fi
+reboot -f
+sleep 5

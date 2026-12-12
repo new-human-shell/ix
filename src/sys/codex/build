@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+dir=${DESTDIR:?}/opt/codex
+mkdir -p "$dir"/{codex-path,codex-resources} "$DESTDIR/bin"
+cp -a src/tree/{bin,codex-package.json} "$dir/"
+install src/tree/codex-path/rg "$dir/codex-path/"
+install src/tree/codex-resources/bwrap "$dir/codex-resources/"
+ln -sfn ../opt/codex/bin/codex "$DESTDIR/bin/codex"
+ln -sfn ../opt/codex/codex-path/rg "$DESTDIR/bin/rg"
+ln -sfn ../opt/codex/codex-resources/bwrap "$DESTDIR/bin/bwrap"
+
+version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$dir/codex-package.json")
+mkdir -p "src/${version:?}"
+for name in LICENSE NOTICE; do
+  file=src/$version/$name
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" \
+      "https://raw.githubusercontent.com/openai/codex/rust-v$version/$name"
+    mv "$file.part" "$file"
+  fi
+  install -m644 "$file" "$dir/"
+done

@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+# A second ix needs the recipes and a map of the files already here.
+out=$DESTDIR/usr/src/ix
+mkdir -p "$out/src"
+cp -R "$IX/bin" "$IX/logos" "$IX/Makefile" "$out/"
+cp "$IX/src/Makefile" "$out/src/"
+for port in $ports; do
+    here=$IX/src/$port
+    next=$out/src/$port
+    mkdir -p "$next/seed/tree"
+    for f in "$here"/*; do
+        case ${f##*/} in src|seed) continue;; esac
+        cp -a "$f" "$next/"
+    done
+    cp "$here/src/url" "$next/seed/"
+    cp copy "$next/seed/build"
+    (cd "$here/src/root"
+        find . -type f ! -path './etc/*' > "$next/seed/tree/files"
+        find . ! -type f -o -path './etc/*' | cpio -o -H newc > "$next/seed/tree/dirs"
+    )
+done

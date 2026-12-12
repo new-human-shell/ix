@@ -1,0 +1,23 @@
+TinyCC, x86_64, mob. Test again before reporting upstream.
+
+Address-of on a local variable-length array returns the address of
+the pointer slot. Toybox 0.8.15 sh.c saves a context with memcpy(&temp,...)
+and the resulting shell crashes on exit. GCC and patched TCC agree.
+
+TODO from a running ix: recheck current mob, then send reproducer and
+patch upstream if still applicable. Nothing sent yet. Run
+make tiny run, and type "bug" to test both compilers in the guest.
+
+--- a/tccgen.c
++++ b/tccgen.c
+@@ -5843,6 +5843,10 @@
+             test_lvalue();
+         if (vtop->sym)
+           vtop->sym->a.addrtaken = 1;
++        /* A local VLA stores a pointer in its frame slot. Load it before
++           taking the address, or we return the address of the slot. */
++        if ((vtop->type.t & VT_VLA) && (vtop->r & VT_LVAL))
++            gv(RC_INT);
+         mk_pointer(&vtop->type);
+         gaddrof();
+         break;

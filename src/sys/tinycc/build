@@ -1,0 +1,30 @@
+#!/bin/bash
+set -eu
+
+pkg=$PWD
+dst=$(realpath "${DESTDIR:?}")
+src=$dst/usr/src
+mkdir -p "$src/tcc/lib"
+cp *.c *.patch "$src"
+install -d "$dst/bin"
+install bootstrap bug "$dst/bin"
+rm -rf src/obj
+mkdir src/obj
+cp -a src/tree/. src/obj/
+cd src/obj
+if ! patch -Rf --dry-run -p1 < "$pkg/tcc.patch" >/dev/null; then
+    patch -f -p1 < "$pkg/tcc.patch"
+fi
+./configure --prefix=/usr --bindir=/bin --config-musl \
+    --cc="musl-gcc -static" --extra-ldflags=-static \
+    --triplet=x86_64-linux-musl --crtprefix=/usr/lib \
+    --sysincludepaths='{B}/include:/usr/include' --libpaths='{B}:/usr/lib'
+flags="-B$PWD -I$PWD -I$pkg/../musl/src/root/usr/include"
+make -j"${JOBS:-4}" GITHASH=no XFLAGS="$flags"
+make GITHASH=no XFLAGS="$flags" DESTDIR="$dst" install
+rm -f "$dst/usr/share/man/man1/tcc.1"
+printf '#!/bin/sh\nexec tcc -static "$@"\n' > "$dst/bin/cc"
+chmod 755 "$dst/bin/cc"
+
+cp *.{c,h,def} COPYING "$src/tcc/"
+cp lib/{libtcc1.c,stdatomic.c,atomic.S,builtin.c,alloca.S,alloca-bt.S,tcov.c,va_list.c,dsohandle.c} "$src/tcc/lib/"

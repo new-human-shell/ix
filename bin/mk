@@ -13,56 +13,41 @@ for word do
     esac
 done
 case $action in
-    clean) rm -rf mnt; exit ;;
     again) system=${system:-tiny} ;;
+    clean|distclean) ;;
+    *) system=${system:-universal} ;;
 esac
-system=${system:-universal}
 
-plan() {
-    awk -v n="${#system}" '
-        !NF || $1 ~ /^#/ {next}
-        $1 !~ /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/ || seen[$1]++ {exit 1}
-        $2 !~ /^(https?|file):\/\// || (NF > 2 && $3 !~ /^#/) {exit 1}
-        {print; if (++i == n) exit}
-        END {if (i != n) exit 1}
-    ' logos || die "expected ${#system} distinct names and URLs"
-}
-if [ "$action" = plan ]; then plan; exit; fi
+plan=$(awk -v n="${#system}" '
+    !NF || $1 ~ /^#/ {next}
+    $1 !~ /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/ || seen[$1]++ || !$2 {exit 1}
+    {print; if (++i == n) exit}
+    END {if (n && i != n) exit 1}
+' logos) || die "expected ${#system} distinct ports and URLs"
+if [ "$action" = plan ]; then echo "$plan"; exit; fi
 
 export IX=$PWD
-unset MAKEFLAGS MFLAGS
-mkdir -p src
-plan > src/.plan
-while read -r name url rest; do bin/get "$name" "$url"; done < src/.plan
-[ "$action" != get ] || exit 0
+ports=$(echo "$plan" | awk '{print $1}')
+export ports
+case $action in
+    get|update|clean|distclean) job=$action ;;
+    *) job=build ;;
+esac
+for port in $ports; do
+    make -s -C "src/$port" "$job" || die "$job failed in src/$port"
+done
+case $job in
+    get|update) exit ;;
+    clean|distclean) rm -rf mnt; exit ;;
+esac
 
-build() (
-    cd "src/$1"
-    echo "build $1"
-    export DESTDIR=$PWD/.root
-    rm -rf .root
-    mkdir .root
-    if [ -x "$IX/etc/$1" ]; then "$IX/etc/$1"
-    elif [ -x build ]; then ./build
-    elif [ -f .download ]; then
-        mkdir .root/bin
-        install .download ".root/bin/$1"
-    else make install DESTDIR="$DESTDIR"
-    fi || die "cannot build $1 in src/$1"
-    mv .root root
-)
-
-export DESTDIR=$IX/src/.mnt
-rm -rf src/.mnt
-mkdir src/.mnt
-while read -r name rest; do
-    pkg=src/$name
-    [ -d "$pkg/root" ] || build "$name" </dev/null
-    cp -a "$pkg/root/." "$DESTDIR/"
-    if [ -x "$pkg/install" ]; then (cd "$pkg" && ./install) </dev/null; fi
-done < src/.plan
+export DESTDIR=$IX/mnt
 rm -rf mnt
-mv src/.mnt mnt
+mkdir mnt
+for port in $ports; do
+    cp -a "src/$port/src/root/." mnt/
+    if [ -x "src/$port/install" ]; then (cd "src/$port" && ./install); fi
+done
 
 case $action in
     '')     exit ;;

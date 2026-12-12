@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+ssl=${DESTDIR:?}/etc/ssl
+mkdir -p "$ssl/certs"
+install -m644 src/tree/.download "$ssl/cert.pem"
+ln -sfn ../cert.pem "$ssl/certs/ca-certificates.crt"
