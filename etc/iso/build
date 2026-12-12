@@ -1,0 +1,9 @@
+unpack 26d3986d2bea109d5dc0e4f8c4822a459276cf021125e8c9f23c3cca5d8c850e "$url" syslinux
+mkdir -p "$root/usr/lib/iso" "$root/bin"
+cp syslinux/bios/{core/isolinux.bin,com32/elflink/ldlinux/ldlinux.c32} "$root/usr/lib/iso/"
+"$musl/bin/musl-gcc" -Os -static -s "$pkg/iso.c" -o "$root/bin/iso"
+if [[ -d $root/usr/src ]]; then
+  cp "$pkg/iso.c" "$root/usr/src/"
+  mkdir -p "$root/boot"
+  cp "$mnt"/tiny/{linux,initrd} "$root/boot/"
+fi

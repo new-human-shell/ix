@@ -1,0 +1,5 @@
+mkdir -p "$root/etc/ssl/certs"
+fetch 427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285 \
+  "$url"
+cp "$archive" "$root/etc/ssl/cert.pem"
+ln -s ../cert.pem "$root/etc/ssl/certs/ca-certificates.crt"

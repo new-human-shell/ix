@@ -1,0 +1,15 @@
+# Only QEMU's x86-64 ELF dependencies, PC firmware and the emulator itself.
+# '-' is the URL from logos. Fetch all other files from that Alpine release.
+while read -r sha path files; do
+  src=$url
+  if [[ $path != - ]]; then
+    src="${url%/community/x86_64/*}/${path%/*}/x86_64/${path##*/}"
+  fi
+  fetch "$sha" "$src"
+  tar --no-same-owner --warning=no-unknown-keyword -xzf "$archive" --exclude='.*'
+  for f in $files; do
+    mkdir -p "$root/${f%/*}"
+    cp -L "$f" "$root/$f"
+  done
+done < "$pkg/qemu.lock"
+install "$pkg/ix" "$root/bin/ix"

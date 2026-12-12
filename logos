@@ -1,12 +1,12 @@
-toybox  https://landley.net/toybox/downloads/toybox-0.8.15.tar.gz           # man 1 is coreutil, so line 1 is shell utils
-linux   https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz     # man 2 is syscalls, so line 2 is the kernel
-musl    https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz  # man 3 is clibrary, so line 3 is the clibrary
-cc      https://codeload.github.com/TinyCC/tinycc/tar.gz                    # file iv is the minimum we need to be self-hosting
-cacert  cacert-2026-11-05.pem https://curl.se/ca/cacert-2026-11-05.pem      # next important number will be minimal system with internet access
-editor  insert url                                                          # vi can be item 6 lol. though if toybox has this we have space to make this something else
-wifi    insert url                                                          # vii: next bible number. that stuff you already added. 7 pkg system boots with internet.
-???     insert url                                                          # we need git & make too. let's have exactly 9 lines in this file. you can decide what.
-codex   https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-unknown-linux-musl.tar.gz # line ix is codex or whatever agent you choose
-nix     insert url                                                          # nix package manager. changed mind. 12 lines in this file. 9 is enough to bootstrap w/ codex
-iso     insert url                                                          # xi: enough to make the system bootable
-???     insert url                                                          # something really special should be item 12, but not something required. Maybe this repo?
+toybox  https://landley.net/toybox/downloads/toybox-0.8.15.tar.gz
+linux   https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz
+musl    https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz
+cc      https://codeload.github.com/TinyCC/tinycc/tar.gz/79ba990875c3c316f8cd06672896063e38f40887
+cacert  https://curl.se/ca/cacert-2026-11-05.pem
+curl    https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/curl-8.23.0-r0.apk
+wifi    https://w1.fi/releases/wpa_supplicant-2.12.2.tar.gz
+git     https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/git-2.54.1-r0.apk
+codex   https://github.com/openai/codex/releases/download/rust-v0.177.3/codex-package-x86_64-unknown-linux-musl.tar.gz
+nix     https://releases.nixos.org/nix/nix-2.36.0/nix-2.36.0-x86_64-linux.tar.xz
+iso     https://cdn.kernel.org/pub/linux/utils/boot/syslinux/syslinux-6.03.tar.xz
+qemu    https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/qemu-system-x86_64-11.0.5-r0.apk

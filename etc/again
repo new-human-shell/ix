@@ -1,0 +1,28 @@
+# Use tiny to build its own userspace. Then let the result try.
+# No new packages. No network. The Linux kernel is carried forward.
+out=$mnt/again
+build=$mnt/generation
+remove "$build"
+mkdir "$build"
+cp -a "$mnt/tiny/." "$build/"
+
+for pass in 1 2; do
+  echo "Generation $pass"
+  dir=$build/$pass
+  mkdir "$dir"
+  offline=1 etc/enter "$build/root" /bin/sh -c '
+    bootstrap >&2 || exit 1
+    cd /tmp/tmp.* || exit 1
+    printf "%s\n" tcc toybox libc.a libtcc1.a crt1.o crti.o crtn.o | cpio -o
+  ' | (cd "$dir"; cpio --quiet -id --no-absolute-filenames --no-preserve-owner)
+  cp "$dir"/{tcc,toybox} "$build/root/bin/"
+  cp "$dir"/{libc.a,crt1.o,crti.o,crtn.o} "$build/root/usr/lib/"
+  cp "$dir/libtcc1.a" "$build/root/usr/lib/tcc/"
+done
+for f in "$build/1/"*; do cmp "$f" "$build/2/${f##*/}"; done
+echo 'Both generations are identical.'
+rm -r "$build/1" "$build/2"
+rm -f "$build/ix.iso" "$build/id"
+pack "$build"
+remove "$out"
+mv "$build" "$out"

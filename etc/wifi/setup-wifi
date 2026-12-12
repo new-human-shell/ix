@@ -1,0 +1,6 @@
+#!/bin/sh
+echo 'Wi-Fi setup. Use wifi scan, then wifi join "your SSID".'
+echo 'Type exit to drop privileges and continue as ix.'
+export HOME=/root PS1='wifi # '
+cd /root
+exec /bin/sh -i

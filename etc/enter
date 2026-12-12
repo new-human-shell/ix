@@ -1,0 +1,35 @@
+#!/bin/sh
+# A disposable chroot. Only the caller is mapped, as ix inside the guest.
+set -eu
+[ "$(id -u)" != 0 ] || { echo "Run as a regular user, without sudo." >&2; exit 1; }
+cd "${1:?usage: enter ROOT [COMMAND ...]}"
+shift
+[ -x bin/toybox ] && [ -d mnt ] || { echo "Missing ix root." >&2; exit 1; }
+[ "$#" -gt 0 ] || set -- /init
+net=
+if [ "${offline:-}" = 1 ]; then net=-n; fi
+exec unshare -Urmpf $net --kill-child --propagation private sh -eu -c '
+  mount -t tmpfs -o nosuid,nodev tmpfs mnt
+  mkdir mnt/upper mnt/work mnt/root
+  mount -t overlay -o userxattr,lowerdir=.,upperdir=mnt/upper,workdir=mnt/work overlay mnt/root
+  cd mnt/root
+  mount -t proc -o nosuid,nodev,noexec proc proc
+  mount -t tmpfs -o nosuid,nodev tmpfs home
+  mkdir -m 700 home/ix
+  mkdir dev/pts dev/shm
+  chmod 1777 dev/shm
+  for n in null zero full random urandom tty; do
+    touch "dev/$n"
+    mount --bind "/dev/$n" "dev/$n"
+  done
+  mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts dev/pts
+  ln -s pts/ptmx dev/ptmx
+  ln -s /proc/self/fd dev/fd
+  ln -s fd/0 dev/stdin
+  ln -s fd/1 dev/stdout
+  ln -s fd/2 dev/stderr
+  cp --remove-destination /etc/resolv.conf etc/resolv.conf
+  exec env -i USER=ix HOME=/home/ix SHELL=/bin/sh TERM="${TERM:-xterm-256color}" \
+    PATH=/bin:/usr/bin:/sbin unshare --map-user 1000 --map-group 1000 \
+      --root . --wd /home/ix "$@"
+' ix "$@"

@@ -1,0 +1,56 @@
+# ------------------------------ Part 1: Setup -------------------------------
+
+unpack 44e2bab43dfe2c171743297631ce558c6d9ed38b87a66fd751cef617574b375e "${from[toybox]}" toybox
+unpack 92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec "${from[linux]}" linux
+unpack d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a "${from[musl]}" libc
+unpack 2f79bd82c93b3c5f6423ccc8f5865ca3c9f5068b1b72c378245cbf23644d7313 "${from[cc]}" tcc
+# Linux UAPI headers and the C library.
+make -s -C linux ARCH=x86 O="$PWD/headers" -j"$JOBS" headers
+(
+  cd libc
+  ./configure --prefix="$musl" --disable-shared
+  make -s -j"$JOBS"
+  make -s install
+)
+cp -a headers/usr/include/{linux,asm,asm-generic,mtd,scsi} "$musl/include/"
+find "$musl/include" -name '.*.cmd' -delete
+dest=$PWD/root
+mkdir -p "$dest"/{bin,dev,etc,home/ix,mnt,proc,root,run,sys,tmp,usr/{include,lib},var}
+(
+  cd toybox
+  export CC="$musl/bin/musl-gcc" LDFLAGS=-static CPUS=$JOBS
+  printf 'CONFIG_%s=y\n' SH ROUTE STTY VI TR AWK DHCP DHCPD > options
+  make defconfig KCONFIG_ALLCONFIG=options
+  make toybox
+  install toybox "$dest/bin/"
+  for name in $(./toybox); do ln -s toybox "$dest/bin/$name"; done
+)
+(
+  cd tcc
+  patch -p1 < "$ix/etc/cc/tcc.patch"
+  ./configure --prefix=/usr --bindir=/bin --config-musl --os-release=7.3.8 \
+    --cc="$musl/bin/musl-gcc -static" --extra-ldflags=-static \
+    --triplet=x86_64-linux-musl --crtprefix=/usr/lib \
+    --sysincludepaths='{B}/include:/usr/include' --libpaths='{B}:/usr/lib'
+  # TinyCC would otherwise stamp its binary with the enclosing ix Git revision.
+  flags="-B$PWD -I$musl/include -I$PWD"
+  make -j"$JOBS" GITHASH=no XFLAGS="$flags"
+  make GITHASH=no XFLAGS="$flags" DESTDIR="$dest" install
+)
+cd "$dest"
+cp -a "$musl"/lib/*.{a,o} usr/lib/
+cp -a "$musl"/include/. usr/include/
+rm -f usr/share/man/man1/tcc.1
+printf '#!/bin/sh\nexec tcc -static "$@"\n' > bin/cc
+chmod 755 bin/cc
+chmod 1777 tmp
+chmod 700 root home/ix
+ln -s bin sbin
+ln -s ../bin usr/bin
+ln -s ../bin usr/sbin
+ln -s usr/lib lib
+ln -s ../run var/run
+printf '%s\n' root:x:0:0:root:/root:/bin/sh ix:x:1000:1000:ix:/home/ix:/bin/sh > etc/passwd
+printf '%s\n' root:x:0: tty:x:5: ix:x:1000: > etc/group
+echo '127.0.0.1 localhost ix' > etc/hosts
+touch etc/resolv.conf

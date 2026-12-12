@@ -1,0 +1,16 @@
+#!/bin/sh
+# Boot the four-package system directly, or boot the disc made by iso.
+boot() {
+  exec qemu-system-x86_64 -L /usr/share/qemu -accel tcg,thread=single \
+    -m 192 -display none -monitor none -nic none -no-reboot \
+    -chardev stdio,id=c,signal=off -serial chardev:c "$@"
+}
+# Toysh 0.8.15 passes the script path as $1 when started without args.
+if [ -z "$1" ] || [ "$1" = "$0" ]; then
+  boot -bios qboot.rom -kernel /boot/linux -initrd /boot/initrd -append 'console=ttyS0 quiet'
+elif [ "$#" = 1 ] && [ -f "$1" ]; then
+  boot -boot d -cdrom "$1"
+else
+  echo 'usage: ix [file.iso]' >&2
+  exit 1
+fi

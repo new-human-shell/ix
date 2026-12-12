@@ -1,0 +1,55 @@
+pack() (
+  cd "$1/root"
+  find . -exec touch -h -d @0 {} +
+  find . -print0 | sort -z | cpio --quiet -o -0 -H newc --owner=0:0 --reproducible |
+    zstd -q -3 -c > "$1/initrd"
+)
+
+# Make a new tree. A shorter prefix can never inherit a longer one's files.
+image() (
+  local count=${#1} dest=$mnt/$1 k=$b/kernel-$2
+  local stage=$mnt/new root=$mnt/new/root
+  local id
+  id=$( { echo "$baseid $count"; cat "$k/ready"; tree | digest; } | digest)
+  if [[ -s $dest/initrd && -e $dest/linux && -x $dest/root/init &&
+        -f $dest/id && $(cat "$dest/id") = "$id" ]]; then return; fi
+
+  echo "assemble $1"
+  remove "$stage"
+  mkdir "$stage"
+  cp -a "$b/root" "$root"
+  cp "$k/arch/x86/boot/bzImage" "$stage/linux"
+  head -n "$count" logos > "$stage/logos"
+  install etc/init "$root/init"
+  cp "$stage/logos" "$root/etc/logos"
+  mkdir -p "$root/usr/src/ix"
+  cp -a README Makefile logos .gitignore etc "$root/usr/src/ix/"
+  (pkg=$ix/etc/cc; source "$pkg/sources")
+
+  for name in "${names[@]:4:count-4}"; do
+    echo "  $name"
+    pkg=$ix/etc/$name
+    recipe=$pkg
+    if [[ -d $pkg ]]; then recipe=$pkg/build; fi
+    [[ -f $recipe ]] || die "missing recipe for $name"
+    url=${from[$name]}
+    remove "$mnt/tmp"
+    mkdir "$mnt/tmp"
+    trap 'tail -15 "$mnt/log/$name" >&2' ERR
+    (cd "$mnt/tmp"; source "$recipe") >"$mnt/log/$name" 2>&1
+    trap - ERR
+    remove "$mnt/tmp"
+  done
+  pack "$stage"
+  echo "$id" > "$stage/id"
+  remove "$mnt/old"
+  if [[ -d $dest ]]; then mv "$dest" "$mnt/old"; fi
+  mv "$stage" "$dest"
+  remove "$mnt/old"
+)
+tree() {
+  find README Makefile logos .gitignore etc -type f -print0 | sort -z | xargs -0 sha256sum
+}
+
+if (( n == 4 || n >= 11 )); then image tiny tiny; fi
+if (( n >= 7 )); then image "$system" network; fi

@@ -1,0 +1,37 @@
+v=2.36.0
+base=nix-$v-x86_64-linux
+fetch c4d1aed088f62aa729823cffa3269e880de6ce6102fecb8909f2821eedb2f2eb \
+  "$url"
+mkdir -p "$root/nix/bin"
+cd "$root/nix"
+tar -xf "$archive" --no-same-owner --strip-components=1 "$base/store" "$base/.reginfo"
+mkdir -p var/nix/gcroots
+chmod -R a-w store/*
+# Keep both seeds reachable by GC, independent of the user's chosen profile.
+for type in nix-$v nss-cacert-'*'; do
+    set -- store/*-$type
+    [ "$#" -eq 1 ] && [ -d "$1" ] || exit 1
+    case "$type" in
+        nix-*) ref=nix; ln -s "/nix/$1/bin" nixbin ;;
+        *) ref=certs; ln -s "/nix/$1/etc/ssl/certs/ca-bundle.crt" cacert ;;
+    esac
+    ln -s "/nix/$1" "var/nix/gcroots/ix-$ref"
+done
+cat > run <<'GUEST'
+#!/bin/sh
+if [ "$UID" != 1000 ]; then
+    echo "Run Nix as ix" >&2
+    exit 1
+fi
+export NIX_SSL_CERT_FILE=/nix/cacert
+export NIX_CONFIG="experimental-features = nix-command flakes"
+if [ ! -e /nix/var/nix/db/ix-ready ] || [ ! -s /nix/var/nix/db/db.sqlite ]; then
+    /nix/nixbin/nix-store --load-db < /nix/.reginfo || exit 1
+    touch /nix/var/nix/db/ix-ready || exit 1
+fi
+exec /nix/nixbin/"${0##*/}" "$@"
+GUEST
+chmod 755 run
+for cmd in store/*-nix-$v/bin/*; do
+    ln -s ../run "bin/${cmd##*/}"
+done

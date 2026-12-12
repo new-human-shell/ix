@@ -1,0 +1,16 @@
+# Line eleven can press a CD of any prefix without installing itself in it.
+root=$out/root
+if [[ ! -x $root/bin/iso ]]; then
+  pkg=$ix/etc/iso
+  url=$(awk 'NR==11 && $1=="iso" { print $2 }' logos)
+  [[ $url ]] || die 'line 11 must supply the CD loader'
+  root=$mnt/disc
+  remove "$root"
+  mkdir -p "$root/build"
+  (cd "$root/build"; source "$pkg/build")
+  remove "$root/build"
+fi
+rm -f "$mnt/ix.iso"
+"$root/bin/iso" "$out/linux" "$out/initrd" "$mnt/ix.iso" "$root/usr/lib/iso"
+mv "$mnt/ix.iso" "$out/ix.iso"
+echo "mnt/$system/ix.iso"
