@@ -39,6 +39,12 @@ link /src/80.c -o "$d/80"
 link /src/vla-test.c -o "$d/vla"
 "$d/vla" || exit 1
 cd /src/toybox || exit 1
-link -w -funsigned-char lib/*.c @files -o "$d/toybox"
-"$d/toybox" --version || exit 1
-"$d/toybox" sh -c 'echo "Hello from the new shell." && echo 78 | cat'
+link -w -funsigned-char lib/*.c @files -o "$d/box"
+"$d/box" --version || exit 1
+"$d/box" sh -c '
+  words=(first second)
+  declare -A names=([key]=value)
+  [ "${words[1]}" = second ] && [ "${names[key]}" = value ] &&
+    [ "$(compgen -W "first second" fi)" = first ]
+' || exit 1
+"$d/box" sh -c 'echo "Hello from the new shell." && echo 78 | cat'

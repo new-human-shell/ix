@@ -64,11 +64,12 @@ done < <(sed -n '/^#include <\.\.\.> search starts here:$/,/^End of search list\
 export CC=$cc HOSTCC=$hostcc CFLAGS=$cflags LDFLAGS=$ldflags CPUS=${JOBS:-4}
 printf 'CONFIG_%s=y\n' SH ROUTE STTY VI TR AWK DHCP DHCPD > options
 make defconfig KCONFIG_ALLCONFIG=options
-make toybox
-install toybox "$dst/bin"
-for name in $(./toybox); do
+make box
+install box "$dst/bin"
+ln -s box "$dst/bin/toybox"
+for name in $(./box); do
     case $name in sha*sum) continue;; esac
-    ln -s toybox "$dst/bin/$name"
+    ln -s box "$dst/bin/$name"
 done
 
 src=$dst/src/toybox
@@ -78,3 +79,4 @@ cp generated/*.h "$src/generated/"
 sed -n '/^FILES="/,/^"$/p' generated/build.sh | sed '1d;$d' > "$src/files"
 grep -qw main.c "$src/files"
 cp -a --parents $(cat "$src/files") "$src/"
+find toys -name '*.h' -exec cp -a --parents -t "$src" {} +
