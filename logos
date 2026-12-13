@@ -1,4 +1,4 @@
-sys/toybox  https://github.com/new-human-shell/box/archive/eb9dcfca9a00824bf8aaf0612ac6f643b2ef06d0.tar.gz  # man 1 is programs
+sys/toybox  https://github.com/new-human-shell/box/archive/dbe13569f12a2b7a54f56ab0df06fc084cb78679.tar.gz  # man 1 is programs
 sys/linux   https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz         # man 2 is syscalls
 sys/musl    https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz      # man 3 is language
 sys/tinycc  https://github.com/TinyCC/tinycc.git                                    # iv = self-hosting
