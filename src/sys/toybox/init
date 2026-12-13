@@ -11,7 +11,7 @@ if [ "${1:-}" = shell ]; then
   echo "ix   $(uname -r)   $(uname -m)"
   [ ! -x /bin/bug ] || echo 'Try bootstrap, bug or kernel'
   [ ! -x /bin/codex ] || echo 'codex login --device-auth'
-  [ ! -d /src/ix ] || echo 'cd /src/ix && make tiny run'
+  [ ! -d /src/ix ] || echo 'cd /src/ix && make qemu-tiny'
   exec /bin/sh -i
 fi
 

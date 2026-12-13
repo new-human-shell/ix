@@ -2,28 +2,14 @@
 set -eu
 die() { echo "ix: $*" >&2; exit 1; }
 
-system= action=
-for word do
-    case $word in
-        tiny|network|universal|conveniences)
-            [ -z "$system" ] || die 'choose one system'
-            system=$word ;;
-        *)  [ -z "$action" ] || die 'choose one action'
-            action=$word ;;
-    esac
-done
-case $action in
-    again) system=${system:-tiny} ;;
-    clean|distclean) ;;
-    *) system=${system:-universal} ;;
-esac
+count=$1 action=$2
 
-plan=$(awk -v n="${#system}" '
+plan=$(awk -v n="$count" '
     !NF || $1 ~ /^#/ {next}
     $1 !~ /^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/ || seen[$1]++ || !$2 {exit 1}
     {print; if (++i == n) exit}
     END {if (n && i != n) exit 1}
-' logos) || die "expected ${#system} distinct ports and URLs"
+' logos) || die "expected $count distinct ports and URLs"
 if [ "$action" = plan ]; then echo "$plan"; exit; fi
 
 export IX=$PWD
@@ -50,7 +36,7 @@ for port in $ports; do
 done
 
 case $action in
-    '')     exit ;;
+    build)  exit ;;
     chroot) exec bin/enter mnt ;;
     again)  exec bin/enter mnt /bin/bootstrap ;;
 esac
@@ -65,7 +51,7 @@ case $action in
     run) net=none
          args=
          if [ -f boot/cmdline ]; then args=$(cat boot/cmdline); fi
-         if [ "${#system}" -ge 7 ]; then net=user,model=e1000; fi
+         if [ "$count" -ge 7 ]; then net=user,model=e1000; fi
          set --
          if [ -f /lib/bios-256k.bin ]; then set -- -L /lib; fi
          exec qemu-system-x86_64 -cpu max -m "${RAM:-3072}" -no-reboot \
