@@ -2,6 +2,15 @@
 set -eu
 set -o pipefail
 
+# Kconfig generates its lexer and parser on the host. Honor Kbuild overrides.
+missing=()
+[[ -v LEX ]] || command -v flex >/dev/null || missing+=(flex)
+[[ -v YACC ]] || command -v bison >/dev/null || missing+=(bison)
+if [[ ${missing[*]-} ]]; then
+    printf 'ix: sys/linux needs host tools on PATH: %s\n' "${missing[*]}" >&2
+    exit 1
+fi
+
 pkg=$PWD
 dst=$(realpath "${DESTDIR:?}")
 src=$dst/usr/src/linux
