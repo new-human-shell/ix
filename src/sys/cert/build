@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 set -eu
 ssl=${DESTDIR:?}/etc/ssl
 mkdir -p "$ssl/certs"

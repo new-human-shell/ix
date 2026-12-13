@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -eu
 dir=${DESTDIR:?}/opt/codex
 mkdir -p "$dir"/{codex-path,codex-resources} "$DESTDIR/bin"

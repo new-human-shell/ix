@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -eu
 mkdir -p "$DESTDIR"/{nix/bin,bin}
 install run "$DESTDIR/nix/"
