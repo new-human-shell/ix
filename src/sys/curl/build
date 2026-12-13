@@ -31,7 +31,7 @@ rm -rf prefix
   make -j"$jobs" install
 )
 ( cd tls
-  ./configure --prefix="$http" --with-openssldir=/etc/ssl --disable-shared --disable-tests
+  ./configure --prefix="$http" --with-openssldir=/etc --disable-shared --disable-tests
   make -C include install
   for lib in crypto ssl; do make -C "$lib" -j"$jobs" install; done
   install -d "$http/lib/pkgconfig"
@@ -45,13 +45,13 @@ rm -rf prefix
     --disable-{smtp,gopher,mqtt,websockets} \
     --without-{brotli,zstd,libpsl,libidn2,nghttp2,nghttp3,ngtcp2} \
     --with-openssl="$http" --with-zlib="$http" \
-    --with-ca-bundle=/etc/ssl/cert.pem --without-ca-path
+    --with-ca-bundle=/etc/cert.pem --without-ca-path
   make -C lib -j"$jobs" install-libLTLIBRARIES
   make -C include install
   make -C src -j"$jobs" curl_LDFLAGS=-all-static install-binPROGRAMS
   make install-binSCRIPTS
 )
 install -Ds "$http/bin/curl" "$root/bin/curl"
-install -Dm644 zlib/LICENSE "$root/usr/share/licenses/zlib"
-install -Dm644 tls/COPYING "$root/usr/share/licenses/libressl"
-install -Dm644 curl/COPYING "$root/usr/share/licenses/curl"
+install -Dm644 zlib/LICENSE "$root/src/LICENSE.zlib"
+install -Dm644 tls/COPYING "$root/src/LICENSE.libressl"
+install -Dm644 curl/COPYING "$root/src/LICENSE.curl"

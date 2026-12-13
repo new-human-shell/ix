@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-mkdir -p "$DESTDIR"/{nix/bin,bin}
+mkdir -p "$DESTDIR"/{nix,bin}
 install run "$DESTDIR/nix/"
 cp -a src/tree/store "$DESTDIR/nix/"
 awk 'NR==1 || n==0 {print; getline; getline; getline; print; getline; print; n=$0; next} {print; n--}' src/tree/.reginfo > "$DESTDIR/nix/refs"
@@ -16,6 +16,7 @@ for type in 'nix-[0-9]*' 'nss-cacert-*'; do
     ln -s "/nix/$1" "var/nix/gcroots/ix-$ref"
 done
 for cmd in store/*-nix-[0-9]*/bin/*; do
-    ln -s ../run "bin/${cmd##*/}"
+    ln -s ../nix/run "../bin/${cmd##*/}"
 done
+# The seeded build uses shell options supplied by ash.
 ln -s "../nix/$(echo store/*-busybox-*/bin/ash)" ../bin/sh

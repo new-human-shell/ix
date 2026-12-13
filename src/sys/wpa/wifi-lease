@@ -1,6 +1,6 @@
 #!/bin/sh
 # DHCP hook. Leave unrelated wired interfaces alone.
-d=/run/ix-wifi-$interface
+d=/tmp/ix-wifi-$interface
 if [ "$1" = bound ] || [ "$1" = renew ]; then
     [ -n "$ip" ] || exit 1
     ifconfig "$interface" "$ip" netmask "${subnet:-255.255.255.0}" up || exit 1

@@ -3,7 +3,7 @@ set -eu
 
 pkg=$PWD
 dst=$(realpath "${DESTDIR:?}")
-src=$dst/usr/src
+src=$dst/src
 mkdir -p "$src/tcc/lib"
 cp *.c *.patch "$src"
 install -d "$dst/bin"
@@ -15,14 +15,13 @@ cd src/obj
 if ! patch -Rf --dry-run -p1 < "$pkg/tcc.patch" >/dev/null; then
     patch -f -p1 < "$pkg/tcc.patch"
 fi
-./configure --prefix=/usr --bindir=/bin --config-musl \
+./configure --bindir=/bin --libdir=/lib --tccdir=/lib --includedir=/include --config-musl \
     --cc="musl-gcc -static" --extra-ldflags=-static \
-    --triplet=x86_64-linux-musl --crtprefix=/usr/lib \
-    --sysincludepaths='{B}/include:/usr/include' --libpaths='{B}:/usr/lib'
-flags="-B$PWD -I$PWD -I$pkg/../musl/src/root/usr/include"
-make -j"${JOBS:-4}" GITHASH=no XFLAGS="$flags"
+    --triplet=x86_64-linux-musl --crtprefix=/lib \
+    --sysincludepaths='{B}/include:/include' --libpaths='{B}:/lib'
+flags="-B$PWD -I$PWD -I$pkg/../musl/src/root/include"
+make -j"${JOBS:-4}" GITHASH=no XFLAGS="$flags" TCCDOCS=
 make GITHASH=no XFLAGS="$flags" DESTDIR="$dst" install
-rm -f "$dst/usr/share/man/man1/tcc.1"
 printf '#!/bin/sh\nexec tcc -static "$@"\n' > "$dst/bin/cc"
 chmod 755 "$dst/bin/cc"
 

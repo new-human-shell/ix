@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -eu
 root=${DESTDIR:?}
-d=$root/usr/lib/iso
-mkdir -p "$d" "$root/bin" "$root/usr/src"
-cp src/tree/{limine-bios-cd.bin,limine-bios.sys,limine-uefi-cd.bin} "$d"
-cat src/tree/{LICENSE,3RDPARTY.md} > "$d/LICENSE"
-cp iso.c burn.c src/tree/limine-bios-hdd.h "$root/usr/src"
+mkdir -p "$root"/{bin,lib,src}
+cp src/tree/{limine-bios-cd.bin,limine-bios.sys,limine-uefi-cd.bin} "$root/lib/"
+cat src/tree/{LICENSE,3RDPARTY.md} > "$root/src/LICENSE.limine"
+cp iso.c burn.c src/tree/limine-bios-hdd.h "$root/src/"
 
 export TMPDIR=$PWD/src
 mkdir -p src/headers

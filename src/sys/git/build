@@ -30,21 +30,24 @@ unpack make https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
   make -j"$jobs"
 )
 make -C git -j"$jobs" CC="$CC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
-  prefix=/usr sysconfdir=/etc DESTDIR="$root" INSTALL_STRIP=-s \
+  prefix=/usr bindir=/bin gitexecdir=/bin sysconfdir=/etc DESTDIR="$root" INSTALL_STRIP=-s \
   ZLIB_PATH="$http" CURL_CONFIG="$http/bin/curl-config" \
   CURL_LDFLAGS="$("$http/bin/curl-config" --static-libs)" \
   NO_OPENSSL=1 NO_EXPAT=1 NO_GETTEXT=1 NO_ICONV=1 NO_REGEX=1 \
-  NO_PERL=1 NO_PYTHON=1 NO_TCLTK=1 NO_GITWEB=1 NO_BASH_COMPLETION=1 \
+  NO_PERL=1 NO_PYTHON=1 SCRIPT_PERL=git-cvsserver.perl SCRIPT_PYTHON= \
+  NO_TCLTK=1 NO_GITWEB=1 NO_BASH_COMPLETION=1 \
   SKIP_DASHED_BUILT_INS=1 INSTALL_SYMLINKS=1 install
 
-mv "$root/usr/bin" "$root/bin"
-rm -f "$root/bin"/{git-shell,git-cvsserver,scalar}
-( cd "$root/usr/libexec/git-core"
-  rm -f git-shell git-cvsserver scalar git-daemon git-http-backend
-  rm -f git-imap-send git-remote-ftp git-remote-ftps
-)
+rm -rf "$root/usr/share/git-core" "$root/bin/mergetools"
+rmdir "$root/usr/share" "$root/usr"
+rm -f "$root/bin"/{git-shell,git-cvsserver,git-daemon,git-http-backend,git-imap-send} \
+  "$root/bin"/{git-instaweb,git-remote-ftp,git-remote-ftps,scalar}
+# Git's dashed-command cleanup also removes these when both paths are /bin.
+for cmd in receive-pack upload-archive upload-pack; do
+  ln -sf git "$root/bin/git-$cmd"
+done
 install -s make/make "$root/bin/"
-install -Dm644 make/COPYING "$root/usr/share/licenses/make"
-install -Dm644 git/COPYING "$root/usr/share/licenses/git"
+install -Dm644 make/COPYING "$root/src/LICENSE.make"
+install -Dm644 git/COPYING "$root/src/LICENSE.git"
 mkdir -p "$root/etc"
-printf '[init]\n\tdefaultBranch = master\n' > "$root/etc/gitconfig"
+printf '[init]\n\tdefaultBranch = master\n\ttemplateDir =\n' > "$root/etc/gitconfig"

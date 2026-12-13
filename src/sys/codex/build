@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
 set -eu
-dir=${DESTDIR:?}/opt/codex
-mkdir -p "$dir"/{codex-path,codex-resources} "$DESTDIR/bin"
-cp -a src/tree/{bin,codex-package.json} "$dir/"
-install src/tree/codex-path/rg "$dir/codex-path/"
-install src/tree/codex-resources/bwrap "$dir/codex-resources/"
-ln -sfn ../opt/codex/bin/codex "$DESTDIR/bin/codex"
-ln -sfn ../opt/codex/codex-path/rg "$DESTDIR/bin/rg"
-ln -sfn ../opt/codex/codex-resources/bwrap "$DESTDIR/bin/bwrap"
+mkdir -p "${DESTDIR:?}/bin"
+install src/tree/{bin/codex,codex-path/rg,codex-resources/bwrap} "$DESTDIR/bin/"
 
-version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$dir/codex-package.json")
+version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' src/tree/codex-package.json)
 mkdir -p "src/${version:?}"
 for name in LICENSE NOTICE; do
   file=src/$version/$name
@@ -18,5 +12,5 @@ for name in LICENSE NOTICE; do
       "https://raw.githubusercontent.com/openai/codex/rust-v$version/$name"
     mv "$file.part" "$file"
   fi
-  install -m644 "$file" "$dir/"
+  install -Dm644 "$file" "$DESTDIR/src/$name.codex"
 done

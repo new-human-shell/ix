@@ -7,7 +7,7 @@ get update:
 	@$(IX)/bin/get $(port) $@
 
 build: get
-	@test -d src/root && test ! build -nt src/root || (set -e; \
+	@test -d src/root && test -z "$$(find . -maxdepth 1 -type f -newer src/root -print -quit)" || (set -e; \
 	    echo "build $(port)"; rm -rf src/out; mkdir src/out; \
 	    if test -x src/build; then src/build; else ./build; fi; \
 	    rm -rf src/root; mv src/out src/root)

@@ -29,7 +29,7 @@ start() {
 
 if [ ! -d /sys/class/net ]; then
   usage
-  echo "Boot with SETUPWIFI=1 to configure a wireless interface." >&2
+  echo "Boot ix to configure a wireless interface." >&2
   case "$1" in ""|/bin/wifi|help|-h|--help) exit 0 ;; esac
   exit 1
 fi
@@ -75,7 +75,7 @@ fi
 echo "$dev" | grep -Eq '^[a-zA-Z0-9_][.a-zA-Z0-9_-]*$' ||
   die "no wireless interface. Check driver, firmware and rfkill."
 [ -e "/sys/class/net/$dev/phy80211" ] || die "no wireless device named $dev"
-dir=/run/ix-wifi-$dev
+dir=/tmp/ix-wifi-$dev
 mkdir -p "$dir" || exit 1
 if [ "$op" = down ]; then
     stop

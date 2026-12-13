@@ -94,11 +94,11 @@ int main(int argc, char **argv)
   if (argc != 1 && argc != 4 && argc != 5)
     fail("usage: iso [--keyboard] [linux initrd output.iso [loader-dir]]");
   char path[4096];
-  const char *dir = "/usr/lib/iso";
+  const char *dir = "/lib";
   ssize_t len = readlink("/proc/self/exe", path, sizeof path - 32);
   if (len > 0 && len < sizeof path - 32) {
     path[len] = 0;
-    strcpy(strrchr(path, '/') + 1, "../usr/lib/iso");
+    strcpy(strrchr(path, '/') + 1, "../lib");
     if (!access(path, R_OK)) dir = path;
   }
   if (argc == 5) dir = argv[4];
@@ -110,7 +110,7 @@ int main(int argc, char **argv)
   struct file ram = input("", argc == 1 ? "/boot/initrd" : argv[2]);
   // Keep the BIOS loader's read-ahead on the disc, even at the end of initrd.
   struct file efi = input(dir, "limine-uefi-cd.bin");
-  struct file license = input(dir, "LICENSE");
+  struct file license = input(dir, argc == 5 ? "LICENSE" : "../src/LICENSE.limine");
 
   // Sectors 16 through 18 hold the primary, boot and end descriptors.
   byte *p = image[pvd];

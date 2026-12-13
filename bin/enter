@@ -1,25 +1,22 @@
 #!/bin/sh
-# A disposable chroot. Only the caller is mapped, as ix inside the guest.
+# A disposable chroot. The caller is root inside the user namespace.
 set -eu
 [ "$(id -u)" != 0 ] || { echo "Run as a regular user, without sudo." >&2; exit 1; }
 cd "${1:?usage: enter ROOT [COMMAND ...]}"
 shift
-[ "$#" -gt 0 ] || set -- /init
+[ "$#" -gt 0 ] || set -- /init shell
 exec unshare -Urmpf --kill-child --propagation private sh -eu -c '
-  mount -t tmpfs -o nosuid,nodev tmpfs mnt
-  mkdir mnt/upper mnt/work mnt/root
-  mount -t overlay -o userxattr,lowerdir=.,upperdir=mnt/upper,workdir=mnt/work overlay mnt/root
-  cd mnt/root
+  mount -t tmpfs -o nosuid,nodev tmpfs tmp
+  mkdir tmp/upper tmp/work tmp/root
+  mount -t overlay -o userxattr,lowerdir=.,upperdir=tmp/upper,workdir=tmp/work overlay tmp/root
+  cd tmp/root
   mount -t proc -o nosuid,nodev,noexec proc proc
-  mount -t tmpfs -o nosuid,nodev tmpfs home
-  mkdir -m 700 home/ix
-  mkdir dev/pts dev/shm
-  chmod 1777 dev/shm
+  mkdir dev/pts
   for n in null zero full random urandom tty; do
     touch "dev/$n"
     mount --bind "/dev/$n" "dev/$n"
   done
-  mount -t devpts -o newinstance,ptmxmode=0666,mode=0620 devpts dev/pts
+  mount -t devpts -o newinstance,ptmxmode=0666,mode=0600 devpts dev/pts
   ln -s pts/ptmx dev/ptmx
   ln -s /proc/self/fd dev/fd
   ln -s fd/0 dev/stdin
@@ -27,7 +24,6 @@ exec unshare -Urmpf --kill-child --propagation private sh -eu -c '
   ln -s fd/2 dev/stderr
   cp --remove-destination /etc/resolv.conf etc/resolv.conf
   # Resolve the host tool before setting PATH for the guest.
-  exec env -i USER=ix HOME=/home/ix SHELL=/bin/sh TERM="${TERM:-xterm-256color}" \
-    PATH=/bin:/usr/bin:/sbin "$(command -v unshare)" \
-      --map-user 1000 --map-group 1000 --root . --wd /home/ix "$@"
+  exec env -i USER=root LOGNAME=root HOME=/root SHELL=/bin/sh TERM="${TERM:-xterm-256color}" \
+    PATH=/bin "$(command -v unshare)" --root . --wd /root "$@"
 ' ix "$@"

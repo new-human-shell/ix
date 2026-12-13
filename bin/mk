@@ -56,15 +56,20 @@ case $action in
 esac
 
 cd mnt
-mkdir -p boot
-find . ! -path './boot/initrd' | cpio -o -H newc -R 0:0 > boot/initrd
+if [ -d src/ix ]; then
+    find . ! -path ./boot/initrd
+else
+    find . -path ./boot -prune -o -print
+fi | cpio -o -H newc -R 0:0 > boot/initrd
 case $action in
     run) net=none
          args=
          if [ -f boot/cmdline ]; then args=$(cat boot/cmdline); fi
          if [ "${#system}" -ge 7 ]; then net=user,model=e1000; fi
+         set --
+         if [ -f /lib/bios-256k.bin ]; then set -- -L /lib; fi
          exec qemu-system-x86_64 -cpu max -m "${RAM:-3072}" -no-reboot \
-             -nographic -nic "$net" -device virtio-rng-pci \
+             "$@" -nographic -nic "$net" -device virtio-rng-pci \
              -kernel boot/linux -initrd boot/initrd \
              -append "console=ttyS0 quiet $args ${APPEND:-}" ;;
     iso) PATH=$PWD/bin:$PATH exec iso --keyboard boot/linux boot/initrd boot/ix.iso ;;

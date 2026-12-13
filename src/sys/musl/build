@@ -4,10 +4,10 @@ set -o pipefail
 export LC_ALL=C
 
 dst=$(realpath "${DESTDIR:?}")
-out=$dst/usr/src/musl
+out=$dst/src/musl
 mkdir -p src/obj "$out/obj/bits"
 cd src/obj
-../tree/configure --prefix=/usr --disable-shared --disable-wrapper
+../tree/configure --libdir=/lib --includedir=/include --disable-shared --disable-wrapper
 make -s -j"${JOBS:-4}"
 make -s DESTDIR="$dst" install
 cd ../tree

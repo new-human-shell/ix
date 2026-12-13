@@ -2,7 +2,7 @@
 # Build a static musl subset, TinyCC twice and Toybox from prepared sources.
 d=$(mktemp -d) || exit 1
 echo "Building musl in $d"
-cd /usr/src/musl || exit 1
+cd /src/musl || exit 1
 mkdir "$d/o" || exit 1
 build() {
   tcc -nostdinc -D_XOPEN_SOURCE=700 -Iarch/x86_64 -Iarch/generic \
@@ -19,7 +19,7 @@ done
 tcc -ar rcs "$d/libc.a" "$d/o"/*.o || exit 1
 
 mkdir "$d/r" && cd "$d/r" || exit 1
-tcc -I/usr/src/tcc -c /usr/src/tcc/lib/* || exit 1
+tcc -I/src/tcc -c /src/tcc/lib/* || exit 1
 tcc -ar rcs "$d/libtcc1.a" *.o || exit 1
 cc=tcc
 link() {
@@ -27,18 +27,18 @@ link() {
     "$d/libc.a" "$d/libtcc1.a" "$d/crtn.o" || exit 1
 }
 echo "Rebuilding TinyCC twice against $n musl objects"
-cd /usr/src/tcc || exit 1
+cd /src/tcc || exit 1
 link tcc.c -o "$d/one"
 cc=$d/one
 link tcc.c -o "$d/tcc"
 cmp "$d/one" "$d/tcc" || exit 1
 echo "Identical."
 cc=$d/tcc
-link /usr/src/80.c -o "$d/80"
+link /src/80.c -o "$d/80"
 "$d/80" || exit 1
-link /usr/src/vla-test.c -o "$d/vla"
+link /src/vla-test.c -o "$d/vla"
 "$d/vla" || exit 1
-cd /usr/src/toybox || exit 1
+cd /src/toybox || exit 1
 link -w -funsigned-char lib/*.c @files -o "$d/toybox"
 "$d/toybox" --version || exit 1
 "$d/toybox" sh -c 'echo "Hello from the new shell." && echo 78 | cat'

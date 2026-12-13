@@ -56,14 +56,14 @@ CONF
 cp ../wifi-key.c "$dir/wpa_passphrase.c"
 make -C "$dir" -j"$jobs" wpa_supplicant wpa_cli wpa_passphrase
 install -d "$root/bin"
-install "$dir"/{wpa_supplicant,wpa_cli} ../wifi ../setup-wifi "$root/bin/"
+install "$dir"/{wpa_supplicant,wpa_cli} ../wifi "$root/bin/"
 install "$dir/wpa_passphrase" "$root/bin/wifi-key"
 install -D ../wifi-lease "$root/etc/wifi-lease"
-install -Dm644 ../wifi-key.c "$root/usr/src/wifi-key.c"
-install -Dm644 wpa/README "$root/usr/share/licenses/wpa"
+install -Dm644 ../wifi-key.c "$root/src/wifi-key.c"
+install -Dm644 wpa/README "$root/src/LICENSE.wpa"
 file=lgpl-2.1.txt
 if [[ ! -s $file ]]; then
   curl -fsSL --retry 3 -o "$file.part" "https://www.gnu.org/licenses/old-licenses/$file"
   mv "$file.part" "$file"
 fi
-install -Dm644 "$file" "$root/usr/share/licenses/libnl-tiny"
+install -Dm644 "$file" "$root/src/LICENSE.libnl-tiny"

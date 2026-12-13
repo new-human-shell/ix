@@ -13,8 +13,8 @@ fi
 
 pkg=$PWD
 dst=$(realpath "${DESTDIR:?}")
-src=$dst/usr/src/linux
-mkdir -p "$src" "$dst/usr/include"
+src=$dst/src/linux
+mkdir -p "$src" "$dst/include"
 tree=$(realpath src/tree)
 k=$PWD/src/obj
 linux=(make -s -C "$tree" ARCH=x86 O="$k" -j"${JOBS:-4}")
@@ -23,10 +23,10 @@ linux=(make -s -C "$tree" ARCH=x86 O="$k" -j"${JOBS:-4}")
 
 install -Dm644 "$k/arch/x86/boot/bzImage" "$dst/boot/linux"
 echo mac80211_hwsim.radios=0 > "$dst/boot/cmdline"
-cp -a "$k"/usr/include/{linux,asm,asm-generic,mtd,scsi} "$dst/usr/include/"
-find "$dst/usr/include" -name '.*.cmd' -delete
+cp -a "$k"/usr/include/{linux,asm,asm-generic,mtd,scsi} "$dst/include/"
+find "$dst/include" -name '.*.cmd' -delete
 install -Dm755 "$pkg/kernel" "$dst/bin/kernel"
-install -m644 "$pkg/table.c" "$dst/usr/src/"
+install -m644 "$pkg/table.c" "$dst/src/"
 
 # Keep both translation units, their exact headers and a reference for the first.
 cd "$tree"

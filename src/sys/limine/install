@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 # A second ix needs the recipes and a map of the files already here.
-out=$DESTDIR/usr/src/ix
+out=$DESTDIR/src/ix
 mkdir -p "$out/src"
 cp -R "$IX/bin" "$IX/logos" "$IX/Makefile" "$out/"
 cp "$IX/src/Makefile" "$out/src/"

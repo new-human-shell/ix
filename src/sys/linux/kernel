@@ -5,17 +5,17 @@ cc=${CC:-tcc}
 echo "Work in $d"
 
 if [ "$1" = next ]; then
-  cp -R /usr/src/tcc "$d" && cd "$d/tcc" || exit 1
-  patch -p1 < /usr/src/packed.patch || exit 1
+  cp -R /src/tcc "$d" && cd "$d/tcc" || exit 1
+  patch -p1 < /src/packed.patch || exit 1
   cc -I. tcc.c -o "$d/tcc-next" -lm -ldl -lpthread || exit 1
   cc=$d/tcc-next
   for sign in -fsigned-char -funsigned-char; do
-    "$cc" -static "$sign" /usr/src/packed.c -o "$d/test" && "$d/test" || exit 1
+    "$cc" -static "$sign" /src/packed.c -o "$d/test" && "$d/test" || exit 1
   done
   echo 'Packed enum tests passed.'
 fi
 
-cd /usr/src/linux || exit 1
+cd /src/linux || exit 1
 # Use the GNU compatibility branch of compiler_types.h for this probe.
 # These are include paths and macros, not a complete set of Kbuild flags.
 compile() {
@@ -29,13 +29,13 @@ compile() {
 }
 
 compile lib/ctype.c "$d/ctype.o" || exit 1
-"$cc" -static /usr/src/table.c "$d/ctype.o" -o "$d/table" || exit 1
+"$cc" -static /src/table.c "$d/ctype.o" -o "$d/table" || exit 1
 "$d/table" > "$d/ctype" || exit 1
 cd "$d" || exit 1
-cmp ctype /usr/src/linux/ctype || exit 1
+cmp ctype /src/linux/ctype || exit 1
 echo 'lib/ctype.c matches all 256 bytes in the host kernel object.'
 if [ "$1" = main ] || [ "$1" = next ]; then
-  cd /usr/src/linux || exit 1
+  cd /src/linux || exit 1
   compile init/main.c "$d/main.o"
 else
   echo 'Try kernel main, then kernel next.'
