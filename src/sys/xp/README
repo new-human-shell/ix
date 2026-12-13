@@ -1,0 +1,10 @@
+# χρ
+
+`xp` is a typo based on an ancient legacy system whose name was widespread
+across The Empire for quite some time before gradually fading.
+
+The installer lives at https://github.com/new-human-shell/xp. Build its
+Calamares and text installer ISO there with `make iso`, or open `make gui`
+or `make tui` on a Linux host. This port makes `xp` and the Limine media
+tools available in the full ix tree. The smaller installer for the ix RAM
+boot is `xp minimal`.

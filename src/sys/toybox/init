@@ -12,11 +12,12 @@ if [ "${1:-}" = shell ]; then
   [ ! -x /bin/bug ] || echo 'Try bootstrap, bug or kernel'
   [ ! -x /bin/codex ] || echo 'codex login --device-auth'
   [ ! -d /src/ix ] || echo 'cd /src/ix && make qemu-tiny'
+  [ ! -x /bin/xp ] || echo 'Run xp for the disk installer'
   exec /bin/sh -i
 fi
 
 # Linux starts here as PID 1.
-mount -t devtmpfs devtmpfs /dev
+mountpoint -q /dev || mount -t devtmpfs devtmpfs /dev
 exec </dev/console >/dev/console 2>&1
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
@@ -68,8 +69,13 @@ if [ "$tty" = /dev/ttyS0 ]; then
   export TERM=xterm-256color
   stty rows ${ROWS:-24} cols ${COLS:-80} <"$tty"
 fi
-setsid -cw /init shell <"$tty" >"$tty" 2>&1
-sync
+while :; do
+  setsid -cw /init shell <"$tty" >"$tty" 2>&1
+  sync
+  grep -Eq '^[^ ]+ / (ext4|btrfs) ' /proc/mounts || break
+  mount -o remount,ro / && break
+  echo 'ix: could not remount / read-only. Close other processes and exit again.'
+done
 if [ "$KEEP" = 1 ]; then
   [ ! -d /nix ] || umount /nix
   umount /root

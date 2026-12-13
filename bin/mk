@@ -15,6 +15,9 @@ if [ "$action" = plan ]; then echo "$plan"; exit; fi
 export IX=$PWD
 ports=$(echo "$plan" | awk '{print $1}')
 export ports
+if [ "$action" = iso ] && ! printf '%s\n' "$ports" | grep -qx sys/xp; then
+    die 'build the installer ISO with make conveniences iso'
+fi
 case $action in
     get|update|clean|distclean) job=$action ;;
     *) job=build ;;

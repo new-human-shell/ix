@@ -16,8 +16,8 @@ static byte image[loader][sector], boot[65536], buf[65536];
   "  cmdline: console=" tty " quiet mac80211_hwsim.radios=0\n"
 static const char serial[] = "serial: yes\ntimeout: 0\n/ix\n" ENTRY("ttyS0");
 static const char menu[] = "serial: yes\ntimeout: 4\n"
-  "/ix (serial)\n" ENTRY("ttyS0")
-  "/ix (keyboard)\n" ENTRY("tty0");
+  "/ix (keyboard)\n" ENTRY("tty0")
+  "/ix (serial)\n" ENTRY("ttyS0");
 static const char *partial;
 static FILE *out;
 

@@ -5,6 +5,7 @@ out=$DESTDIR/src/ix
 mkdir -p "$out/src"
 cp -R "$IX/bin" "$IX/logos" "$IX/Makefile" "$out/"
 cp "$IX/src/Makefile" "$out/src/"
+printf '%s\n' $ports > "$DESTDIR/etc/ix-ports"
 for port in $ports; do
     here=$IX/src/$port
     next=$out/src/$port

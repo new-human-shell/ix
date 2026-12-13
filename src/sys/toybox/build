@@ -19,6 +19,9 @@ rm -rf obj
 mkdir -p obj/headers
 cp -a tree/. obj/
 cd obj
+if ! patch -Rf --dry-run -p1 < "$pkg/blkid.patch" >/dev/null; then
+    patch -f -p1 < "$pkg/blkid.patch"
+fi
 
 hostcc=${HOSTCC:-cc}
 cc=musl-gcc

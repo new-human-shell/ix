@@ -22,6 +22,7 @@ done
 
 case $action in
     again) level=${level:-tiny} ;;
+    iso) level=${level:-conveniences} ;;
     clean|distclean) ;;
     *) level=${level:-universal} ;;
 esac
