@@ -1,0 +1,2 @@
+# An empty IMAGE_PATH_IS_RECURSIVE limits IMAGE_PATH searches to each directory.
+export IMAGE_PATH_IS_RECURSIVE="${IMAGE_PATH_IS_RECURSIVE-1}"

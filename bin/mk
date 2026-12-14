@@ -37,6 +37,7 @@ for port in $ports; do
     cp -a "src/$port/src/root/." mnt/
     if [ -x "src/$port/install" ]; then (cd "src/$port" && ./install); fi
 done
+bin/stage-profile mnt
 
 case $action in
     build)  exit ;;

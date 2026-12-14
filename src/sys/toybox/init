@@ -4,6 +4,7 @@ export HOME=/root USER=root LOGNAME=root SHELL=/bin/sh PATH=/bin
 if [ "${1:-}" = shell ]; then
   export TERM=${TERM:-xterm-256color} LANG=C.UTF-8 EDITOR=vi PS1='ix # '
   cd "$HOME" || exit 1
+  . /etc/profile
   [ ! -d /nix ] || export PATH="$PATH:$HOME/.nix-profile/bin"
   if [ -x /bin/codex ]; then
     export SSL_CERT_FILE=/etc/cert.pem

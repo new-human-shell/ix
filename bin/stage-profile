@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+stage=$1
+workspace=$(pwd -P)
+while [ -n "$workspace" ] && [ ! -f "$workspace/lib/bash/root-init.sh" ]; do
+    workspace=${workspace%/*}
+done
+
+profile=etc/profile
+for root in "$workspace" "${ROOT:-}" "${HOME:+$HOME/root}"; do
+    [ -n "$root" ] && [ -f "$root/lib/bash/root-init.sh" ] &&
+        [ -r "$root/etc/profile" ] || continue
+    profile=$root/etc/profile
+    break
+done
+mkdir -p "$stage/etc"
+cp "$profile" "$stage/etc/profile"
+
+if [ -d "$stage/src/ix" ]; then
+    mkdir -p "$stage/src/ix/etc"
+    cp "$stage/etc/profile" "$stage/src/ix/etc/profile"
+fi
