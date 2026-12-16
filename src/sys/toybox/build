@@ -19,9 +19,11 @@ rm -rf obj
 mkdir -p obj/headers
 cp -a tree/. obj/
 cd obj
-if ! patch -Rf --dry-run -p1 < "$pkg/blkid.patch" >/dev/null; then
-    patch -f -p1 < "$pkg/blkid.patch"
-fi
+for fix in blkid case; do
+    if ! patch -Rf --dry-run -p1 < "$pkg/$fix.patch" >/dev/null; then
+        patch -f -p1 < "$pkg/$fix.patch"
+    fi
+done
 
 hostcc=${HOSTCC:-cc}
 cc=musl-gcc
@@ -68,6 +70,9 @@ export CC=$cc HOSTCC=$hostcc CFLAGS=$cflags LDFLAGS=$ldflags CPUS=${JOBS:-4}
 printf 'CONFIG_%s=y\n' SH ROUTE STTY VI TR AWK DHCP DHCPD > options
 make defconfig KCONFIG_ALLCONFIG=options
 make box
+# The encrypted boot script uses case to parse the command line and fstab.
+./box sh "$pkg/case-test" > case.result
+sh "$pkg/case-test" | diff -u - case.result
 install box "$dst/bin"
 ln -s box "$dst/bin/toybox"
 for name in $(./box); do

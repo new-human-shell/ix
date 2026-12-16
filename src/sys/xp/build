@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 root=${DESTDIR:?}
-mkdir -p "$root"/{bin,lib/ix,lib/xp,src}
-install src/tree/bin/xp "$root/bin/xp"
-cp -R src/tree/{bin,libexec,gui} "$root/lib/xp/"
+mkdir -p "$root"/{bin,lib/ix,src}
 
 limine=$PWD/src/limine
 if [[ ! -s $limine/BOOTX64.EFI ]]; then

@@ -11,9 +11,26 @@ if [ "${1:-}" = shell ]; then
   fi
   echo "ix   $(uname -r)   $(uname -m)"
   [ ! -x /bin/bug ] || echo 'Try bootstrap, bug or kernel'
-  [ ! -x /bin/codex ] || echo 'codex login --device-auth'
   [ ! -d /src/ix ] || echo 'cd /src/ix && make qemu-tiny'
   [ ! -x /bin/xp ] || echo 'Run xp for the disk installer'
+  if [ -x /bin/codex ]; then
+    # Only an installed system starts in Codex. RAM boots and chroots keep their shell.
+    if [ "${2:-}" = boot ] && [ "${CODEX:-1}" != 0 ] &&
+        grep -Eq '^[^ ]+ / (ext4|btrfs) ' /proc/mounts; then
+      if ! awk '$2 == "00000000" { found=1 } END { exit !found }' /proc/net/route; then
+        for nic in /sys/class/net/*; do
+          [ -e "$nic/phy80211" ] || continue
+          printf 'Wi-Fi network name (Enter to skip): '
+          IFS= read -r ssid
+          [ -z "$ssid" ] || wifi join "$ssid"
+          break
+        done
+      fi
+      echo 'Choose Device Code to sign in from another device. Ctrl-C returns to the ix shell.'
+      codex
+    fi
+    echo 'Run wifi scan, wifi join "SSID" for wireless, codex login --device-auth to sign in, codex to start.'
+  fi
   exec /bin/sh -i
 fi
 
@@ -31,6 +48,17 @@ ln -s /proc/self/fd/2 /dev/stderr
 hostname ix
 ifconfig lo 127.0.0.1 up
 if [ -x /etc/wifi-lease ]; then
+  # A built-in Wi-Fi driver may have probed before /lib/firmware was mounted.
+  for dev in /sys/bus/pci/devices/*; do
+    [ -f "$dev/class" ] && [ ! -e "$dev/driver" ] || continue
+    [ "$(cat "$dev/class")" = 0x028000 ] || continue
+    echo "${dev##*/}" > /sys/bus/pci/drivers_probe
+    # Firmware loads asynchronously, before the radio appears in /sys/class/net.
+    for attempt in 1 2 3; do
+      [ -e "$dev/driver" ] && [ ! -d "$dev/ieee80211" ] || break
+      sleep 1
+    done
+  done
   for nic in /sys/class/net/*; do
     [ -e "$nic/device" ] && [ ! -e "$nic/phy80211" ] || continue
     nic=${nic##*/}
@@ -70,12 +98,26 @@ if [ "$tty" = /dev/ttyS0 ]; then
   export TERM=xterm-256color
   stty rows ${ROWS:-24} cols ${COLS:-80} <"$tty"
 fi
+
+# xp may have skipped a volume at boot. Only release mounted ix data paths.
+unmount_data() {
+  [ -f /etc/fstab ] || return 0
+  while read -r mapper path rest; do
+    [ "${mapper#/dev/mapper/ix-}" != "$mapper" ] || continue
+    [ "$mapper" != /dev/mapper/ix-root ] || continue
+    point=$(printf '%b' "$path")
+    [ -b "$mapper" ] && mountpoint -q "$point" || continue
+    umount "$point" || return 1
+  done < /etc/fstab
+}
+
 while :; do
-  setsid -cw /init shell <"$tty" >"$tty" 2>&1
+  setsid -cw /init shell boot <"$tty" >"$tty" 2>&1
   sync
   grep -Eq '^[^ ]+ / (ext4|btrfs) ' /proc/mounts || break
-  mount -o remount,ro / && break
-  echo 'ix: could not remount / read-only. Close other processes and exit again.'
+  unmount_data && mount -o remount,ro / && break
+  echo 'ix: could not release mounted filesystems. Close other processes and exit again.'
+  export CODEX=0
 done
 if [ "$KEEP" = 1 ]; then
   [ ! -d /nix ] || umount /nix

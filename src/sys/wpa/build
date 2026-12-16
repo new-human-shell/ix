@@ -67,3 +67,23 @@ if [[ ! -s $file ]]; then
   mv "$file.part" "$file"
 fi
 install -Dm644 "$file" "$root/src/LICENSE.libnl-tiny"
+
+# Intel AX211 (SO/GF). Keep these next to the driver names requested by Linux.
+firmware() {
+  local base=https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261124
+  local file=${1##*/} digest
+  if [[ ! -s $file ]]; then
+    curl -fsSL --proto '=https' --retry 3 -o "$file.part" "$base/$1"
+    mv "$file.part" "$file"
+  fi
+  digest=$(sha256sum "$file")
+  if [[ ${digest%% *} != "$2" ]]; then
+    echo "Unexpected SHA256 for $file" >&2
+    rm -f "$file"
+    exit 1
+  fi
+  install -Dm644 "$file" "$root/${3:-lib/firmware}/$file"
+}
+firmware intel/iwlwifi/iwlwifi-so-a0-gf-a0-89.ucode fb3025e8033cd3e5a2872f3edbd475dc7d8a046041def6aae01e8db8cc6f3795
+firmware intel/iwlwifi/iwlwifi-so-a0-gf-a0.pnvm 1597d11ad821a8e0c313c8bcac6201522407b10f60c78740bc057fac7f148d62
+firmware LICENSES/LICENCE.iwlwifi_firmware 16d5040c7cf851fc693b7542e20870935b99802533ea1bfd231c377a2305e5c5 src
