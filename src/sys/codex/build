@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -eu
 mkdir -p "${DESTDIR:?}/bin"
-install src/tree/{bin/codex,codex-path/rg,codex-resources/bwrap} "$DESTDIR/bin/"
+# Keep the CLI's companion executables alongside it for local tools and sessions.
+install src/tree/bin/* src/tree/{codex-path/rg,codex-resources/bwrap} "$DESTDIR/bin/"
 
 version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' src/tree/codex-package.json)
 mkdir -p "src/${version:?}"

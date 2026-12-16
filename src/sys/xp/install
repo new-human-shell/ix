@@ -1,5 +1,14 @@
 #!/bin/sh
 set -eu
+# Refresh scripts even when the compiled Limine tools are cached. On a
+# seeded rebuild the running ix already contains the installer's source.
+app=${IX_XP:-src/tree}
+if [ -x src/build ] && [ -z "${IX_XP:-}" ]; then app=/lib/xp; fi
+mkdir -p "$DESTDIR/lib/xp"
+cp -R "$app/bin" "$app/libexec" "$app/gui" "$DESTDIR/lib/xp/"
+find "$DESTDIR/lib/xp" -name __pycache__ -type d -prune -exec rm -rf {} +
+cp "$app/bin/xp" "$DESTDIR/bin/xp"
+
 # A second ix needs the recipes and a map of the files already here.
 out=$DESTDIR/src/ix
 mkdir -p "$out/src"

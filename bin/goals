@@ -13,7 +13,7 @@ for goal do
         tiny|network|universal|conveniences)
             [ -z "$level" ] || die 'choose one system'
             level=$goal ;;
-        plan|get|update|again|run|chroot|iso|clean|distclean)
+        plan|get|update|again|run|chroot|installer|iso|clean|distclean)
             [ -z "$action" ] || die 'choose one action'
             action=$goal ;;
         *) die "unknown goal $goal" ;;
@@ -22,7 +22,9 @@ done
 
 case $action in
     again) level=${level:-tiny} ;;
-    iso) level=${level:-conveniences} ;;
+    installer|iso)
+        level=${level:-conveniences}
+        [ "$level" = conveniences ] || die "use make $action with conveniences" ;;
     clean|distclean) ;;
     *) level=${level:-universal} ;;
 esac

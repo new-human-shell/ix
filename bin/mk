@@ -15,19 +15,41 @@ if [ "$action" = plan ]; then echo "$plan"; exit; fi
 export IX=$PWD
 ports=$(echo "$plan" | awk '{print $1}')
 export ports
-if [ "$action" = iso ] && ! printf '%s\n' "$ports" | grep -qx sys/xp; then
-    die 'build the installer ISO with make conveniences iso'
-fi
+last=$(echo "$ports" | tail -n 1)
+case $action in
+    installer|iso) [ "$last" = sys/xp ] || die 'expected sys/xp last in conveniences' ;;
+esac
+# xp locks this same directory around its own prepare and read steps.
+case $action in
+    installer|iso|clean|distclean)
+        exec 8<.
+        flock -x 8 ;;
+esac
 case $action in
     get|update|clean|distclean) job=$action ;;
     *) job=build ;;
 esac
+
+# Use one xp checkout for the package, the host application and the live media.
+unset IX_XP
+if [ "$last" = sys/xp ] && [ "$job" = build ]; then
+    if [ -n "${XP:-}" ] || [ -x ../xp/bin/xp ]; then
+        IX_XP=$(realpath -e "${XP:-../xp}") || die "cannot find xp"
+        [ -x "$IX_XP/bin/xp" ] || die "expected $IX_XP/bin/xp"
+        export IX_XP
+    fi
+    xp=${IX_XP:-$IX/src/sys/xp/src/tree}
+fi
 for port in $ports; do
     make -s -C "src/$port" "$job" || die "$job failed in src/$port"
 done
 case $job in
     get|update) exit ;;
-    clean|distclean) rm -rf mnt; exit ;;
+    clean|distclean)
+        rm -rf mnt
+        rm -f build/ix.iso
+        rmdir build 2>/dev/null || :
+        exit ;;
 esac
 
 export DESTDIR=$IX/mnt
@@ -41,6 +63,18 @@ bin/stage-profile mnt
 
 case $action in
     build)  exit ;;
+    installer|iso)
+        [ -x mnt/bin/codex ] && [ -s mnt/etc/cert.pem ] || die 'missing Codex or CA certificates'
+        flock -s 8
+        "$xp/libexec/xp-deploy" --check-source "$DESTDIR"
+        # Older xp checkouts expose only the two explicit interface targets.
+        if [ "$action" = installer ] && ! grep -q '^installer:' "$xp/Makefile"; then
+            action=${UI:-tui}
+            case $action in gui|tui) ;; *) die 'choose UI=gui or UI=tui' ;; esac
+        fi
+        ISO=${ISO:-build/ix.iso}
+        case $ISO in /*) ;; *) ISO=$IX/$ISO ;; esac
+        exec make -C "$xp" "$action" IX="$IX" XP_SOURCE="$DESTDIR" ISO="$ISO" ;;
     chroot) exec bin/enter mnt ;;
     again)  exec bin/enter mnt /bin/bootstrap ;;
 esac
@@ -62,5 +96,4 @@ case $action in
              "$@" -nographic -nic "$net" -device virtio-rng-pci \
              -kernel boot/linux -initrd boot/initrd \
              -append "console=ttyS0 quiet $args ${APPEND:-}" ;;
-    iso) PATH=$PWD/bin:$PATH exec iso --keyboard boot/linux boot/initrd boot/ix.iso ;;
 esac

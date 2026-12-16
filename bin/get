@@ -3,6 +3,12 @@ set -eu
 url=$(awk -v port="$1" '$1 == port {print $2; exit}' "$IX/logos")
 case $url in https://*|http://*|file://*) ;; *) echo "$1 needs a URL in logos" >&2; exit 1;; esac
 
+# A local xp checkout is staged directly. Leave any cached clone alone.
+if [ "$1" = sys/xp ] && [ -n "${IX_XP:-}" ]; then
+    mkdir -p src
+    exit
+fi
+
 if [ -f src/url ] && [ "$(cat src/url)" = "$url" ]; then
     [ "$2" = update ] || exit 0
     if [ -d src/tree/.git ]; then
