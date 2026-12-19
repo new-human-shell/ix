@@ -12,9 +12,8 @@ rm -rf src/obj
 mkdir src/obj
 cp -a src/tree/. src/obj/
 cd src/obj
-if ! patch -Rf --dry-run -p1 < "$pkg/tcc.patch" >/dev/null; then
-    patch -f -p1 < "$pkg/tcc.patch"
-fi
+# The compiler already has the fix. The guest's bug command undoes it.
+patch -R -f --dry-run -p1 < "$pkg/tcc.patch" >/dev/null
 ./configure --bindir=/bin --libdir=/lib --tccdir=/lib --includedir=/include --config-musl \
     --cc="musl-gcc -static" --extra-ldflags=-static \
     --triplet=x86_64-linux-musl --crtprefix=/lib \

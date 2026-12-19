@@ -1,7 +1,7 @@
-sys/toybox  https://github.com/new-human-shell/box/archive/dbe13569f12a2b7a54f56ab0df06fc084cb78679.tar.gz  # man 1 is programs
+sys/toybox  https://github.com/new-human-shell/toybox/archive/e6a7e96d983be9410295ce3dc4960a36fc1ae5e0.tar.gz  # man 1 is programs
 sys/linux   https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz         # man 2 is syscalls
 sys/musl    https://distfiles.alpinelinux.org/distfiles/edge/musl-1.2.6.tar.gz      # man 3 is language
-sys/tinycc  https://github.com/TinyCC/tinycc.git                                    # iv = self-hosting
+sys/tinycc  https://github.com/new-human-shell/tcc/archive/598eadd22019ed45f68a65a281a28494743afb81.tar.gz  # iv = self-hosting
 sys/cert    https://curl.se/ca/cacert-2026-11-05.pem
 sys/curl    https://curl.se/download/curl-8.24.0.tar.xz
 sys/wpa     https://w1.fi/releases/wpa_supplicant-2.12.2.tar.gz                     # vii: network

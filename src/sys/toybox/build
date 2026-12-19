@@ -69,15 +69,16 @@ done < <(sed -n '/^#include <\.\.\.> search starts here:$/,/^End of search list\
 export CC=$cc HOSTCC=$hostcc CFLAGS=$cflags LDFLAGS=$ldflags CPUS=${JOBS:-4}
 printf 'CONFIG_%s=y\n' SH ROUTE STTY VI TR AWK DHCP DHCPD > options
 make defconfig KCONFIG_ALLCONFIG=options
-make box
+make toybox
 # The encrypted boot script uses case to parse the command line and fstab.
-./box sh "$pkg/case-test" > case.result
+./toybox sh "$pkg/case-test" > case.result
 sh "$pkg/case-test" | diff -u - case.result
-install box "$dst/bin"
-ln -s box "$dst/bin/toybox"
-for name in $(./box); do
+install toybox "$dst/bin"
+# xp expects /bin/box to be a regular file.
+ln "$dst/bin/toybox" "$dst/bin/box"
+for name in $(./toybox); do
     case $name in sha*sum) continue;; esac
-    ln -s box "$dst/bin/$name"
+    ln -s toybox "$dst/bin/$name"
 done
 
 src=$dst/src/toybox
