@@ -2,7 +2,7 @@
 # WPA2-Personal with a transient per-radio control socket.
 umask 077
 die() { echo "wifi: $*" >&2; exit 1; }
-usage() { echo "wifi [-i wlan0] [scan | join SSID | hidden SSID | status | down]"; }
+usage() { echo "wifi [-i wlan0] [menu | scan | join SSID | hidden SSID | status | down]"; }
 ctrl() { wpa_cli -p "$dir" -i "$dev" "$@"; }
 active() { ctrl ping 2>/dev/null | grep -q PONG; }
 stop() {
@@ -23,7 +23,7 @@ stop() {
 }
 start() {
   ifconfig "$dev" up || die "cannot bring up $dev. Check rfkill and firmware."
-  wpa_supplicant -B -D nl80211 -i "$dev" -C "$dir" "$@" ||
+  wpa_supplicant -B -D nl80211 -i "$dev" -C "$dir" ||
     die "could not start wpa_supplicant on $dev"
 }
 
@@ -41,20 +41,49 @@ if [ "$1" = -i ]; then
   shift 2
 else
   dev=
-  for path in $(ls /sys/class/net); do
-    if [ -e "/sys/class/net/$path/phy80211" ]; then
-      dev=$path
+  for path in /sys/class/net/*; do
+    if [ -e "$path/phy80211" ]; then
+      dev=${path##*/}
       break
     fi
   done
 fi
 op=$1
 [ "$op" = /bin/wifi ] && op=
-if [ -z "$op" ] || [ "$op" = help ] || [ "$op" = -h ] || [ "$op" = --help ]; then
+if [ -z "$op" ] || [ "$op" = menu ]; then
+  [ -n "$dev" ] || die 'no wireless interface. Check driver, firmware and rfkill.'
+  printf 'Scanning for WPA2 personal networks...\n'
+  scan=$(wifi -i "$dev" scan) || exit 1
+  networks=$(printf '%s\n' "$scan" | awk -F '\t' '
+    NF == 5 && $4 ~ /\[(WPA2|RSN)-PSK/ && length($5) && !seen[$5]++ { print $5 }
+  ')
+  if [ -n "$networks" ]; then
+    printf '%s\n' "$networks" | awk '{printf "  %2d  %s\n", NR, $0}'
+  else
+    echo 'No supported networks in range. Try a hidden network or run wifi scan.'
+  fi
+  printf '  h   Enter a hidden network name\nNetwork number [Enter to cancel] > '
+  IFS= read -r index || exit 0
+  case "$index" in
+    '') exit 0 ;;
+    h|H)
+      printf 'Network name > '
+      IFS= read -r ssid || exit 0
+      [ -n "$ssid" ] || exit 0
+      exec wifi -i "$dev" hidden "$ssid" ;;
+    *[!0-9]*) die 'Use the number beside a network, or h for hidden.' ;;
+    *)
+      encoded=$(printf '%s\n' "$networks" | awk -v n="$index" 'NR == n { print; exit }')
+      [ -n "$encoded" ] || die 'No network with that number.'
+      ssid=$(printf '%b' "$(printf '%s' "$encoded" | sed 's/\\"/"/g')")
+      exec wifi -i "$dev" join "$ssid" ;;
+  esac
+fi
+if [ "$op" = help ] || [ "$op" = -h ] || [ "$op" = --help ]; then
   usage
-  for path in $(ls /sys/class/net); do
-    if [ -e "/sys/class/net/$path/phy80211" ]; then
-      echo "$path"
+  for path in /sys/class/net/*; do
+    if [ -e "$path/phy80211" ]; then
+      echo "${path##*/}"
     fi
   done
   exit 0

@@ -12,7 +12,7 @@ cp "$app/bin/xp" "$DESTDIR/bin/xp"
 # A second ix needs the recipes and a map of the files already here.
 out=$DESTDIR/src/ix
 mkdir -p "$out/src"
-cp -R "$IX/bin" "$IX/logos" "$IX/Makefile" "$out/"
+cp -R "$IX/bin" "$IX/logos" "$IX/sources.sha256" "$IX/Makefile" "$out/"
 cp "$IX/src/Makefile" "$out/src/"
 printf '%s\n' $ports > "$DESTDIR/etc/ix-ports"
 for port in $ports; do

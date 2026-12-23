@@ -5,12 +5,14 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/ix/src" "$tmp/xp/bin" "$tmp/xp/libexec" "$tmp/xp/gui"
-cp -R bin etc logos Makefile "$tmp/ix/"
+cp -R bin etc logos sources.sha256 Makefile "$tmp/ix/"
 cp src/Makefile "$tmp/ix/src/"
 cp ../xp/Makefile "$tmp/xp/"
 cp src/sys/xp/install src/sys/xp/copy "$tmp/"
 cd "$tmp/ix"
 unset XP XP_SOURCE UI DISPLAY WAYLAND_DISPLAY ISO
+# This fixture intercepts dispatch to the optional legacy xp image target.
+export MEDIA=docker
 for level in tiny network universal conveniences; do
     make plan "$level" > "$tmp/plan"
     awk 'NF && $1 !~ /^#/ {print}' logos | head -n "${#level}" | cmp - "$tmp/plan"

@@ -28,10 +28,13 @@ mkdir -p src
 tmp=$(mktemp -d src/.get.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 tree=$tmp/tree
-if GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$url" HEAD >/dev/null 2>&1; then
+if [ "$1" = sys/xp ]; then
     git clone -q --depth 1 "$url" "$tree"
 else
-    curl -fsSL --retry 2 "$url" -o "$tmp/file"
+    digest=$(awk -v p="$1" '$2 == p { print $1 }' "$IX/sources.sha256")
+    [ -n "$digest" ] || { echo "Missing hash for $1" >&2; exit 1; }
+    curl -fsSL --proto '=https' --retry 2 "$url" -o "$tmp/file"
+    printf '%s  %s\n' "$digest" "$tmp/file" | sha256sum -c -
     mkdir "$tree"
     if tar tf "$tmp/file" >/dev/null 2>&1; then
         tar xf "$tmp/file" -C "$tree"

@@ -20,16 +20,17 @@ if [ "${1:-}" = shell ]; then
       if ! awk '$2 == "00000000" { found=1 } END { exit !found }' /proc/net/route; then
         for nic in /sys/class/net/*; do
           [ -e "$nic/phy80211" ] || continue
-          printf 'Wi-Fi network name (Enter to skip): '
-          IFS= read -r ssid
-          [ -z "$ssid" ] || wifi join "$ssid"
+          printf 'Join Wi-Fi now? [Y/n] '
+          IFS= read -r answer
+          case "$answer" in ''|y|Y|yes) wifi ;; esac
           break
         done
       fi
       echo 'Choose Device Code to sign in from another device. Ctrl-C returns to the ix shell.'
       codex
     fi
-    echo 'Run wifi scan, wifi join "SSID" for wireless, codex login --device-auth to sign in, codex to start.'
+    echo 'Run wifi to choose a network, codex login --device-auth to sign in, codex to start.'
+    echo 'This is a root shell. Run bootstrap to rebuild the compiler and userspace.'
   fi
   exec /bin/sh -i
 fi
@@ -46,6 +47,8 @@ ln -s /proc/self/fd/0 /dev/stdin
 ln -s /proc/self/fd/1 /dev/stdout
 ln -s /proc/self/fd/2 /dev/stderr
 hostname ix
+# Keep passwords, radio sockets and stale DHCP leases off the installed disk.
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp || exit 1
 ifconfig lo 127.0.0.1 up
 if [ -x /etc/wifi-lease ]; then
   # A built-in Wi-Fi driver may have probed before /lib/firmware was mounted.

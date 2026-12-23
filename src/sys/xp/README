@@ -3,72 +3,112 @@
 `xp` is a typo based on an ancient legacy system whose name was widespread
 across The Empire for quite some time before gradually fading.
 
-## Install from Linux
+## Build the ix installer
 
-    make plan conveniences
-    make installer
+Use `make iso` for the supported label-based installation.
+The USB boots a live Arch environment. Installation works offline and puts
+just the twelve ports in `logos` on the target. Use a current x86-64 Arch
+or Omarchy host with a configured pacman keyring, a working package mirror
+and subordinate UID and GID ranges. Use a normal user account in a checkout
+whose path contains no spaces.
 
-Run the installer target from ix or xp on x86-64 Linux. It opens the
-graphical chooser with a display and Zenity, or the text installer in a
-terminal. Select explicitly with `make installer UI=tui` or `UI=gui`.
-Building runs as your user. xp requests privileges for disk access.
-
-Choose guided setup or the text installer to keep existing partitions.
-Select an empty ext4 or Btrfs root or explicitly confirm a format. Keep the
-existing FAT EFI System Partition (ESP) to share it with other systems.
-For encrypted data, select the separate LUKS partition and give an absolute
-mount point such as /home/jason/Desktop. ix asks for the passphrase at boot.
-The installed /etc/crypttab and /etc/fstab record the UUID and path.
-
-The host needs Python 3, util-linux, filesystem tools, sudo for a non-root
-user, and efibootmgr for firmware registration. For LUKS use cryptsetup,
-cpio, gzip, readelf and ldd. Calamares provides the graphical partition editor.
-See xp's README for host details.
-
-## Make a USB installer
-
+    sudo pacman -S --needed base-devel archiso grub musl bc cpio git curl python unzip cryptsetup
+    unshare --map-auto --map-root-user -- true
     make iso
+    sha256sum -c ix.iso.sha256
 
-Docker builds the image at `build/ix.iso`. Write it to the whole USB
-device. Check the model, size and device name first and unmount its volumes.
-The following command erases the selected USB device. Replace /dev/sdX.
+The first build downloads and compiles the ports. Allow several GiB of
+free space. Set `JOBS=4` to limit compilation. The builder uses the sibling
+`../xp` checkout or `XP=/path/to/xp`, falling back to the repository in
+`logos`. The ISO overlay targets xp revision `2d5efe989` and archiso 92.
+It modifies private build copies only. The default output and checksum
+are in `build/`, with links at `ix.iso` and `ix.iso.sha256` in this checkout.
+
+Write `build/ix.iso` to a **whole USB device**. All data on that device will
+be erased. Check the model, size and path and unmount its volumes first.
+Replace /dev/sdX with the verified USB device.
 
     lsblk -o NAME,SIZE,MODEL,MOUNTPOINTS
     sudo dd if=build/ix.iso of=/dev/sdX bs=4M status=progress conv=fsync
 
-Boot the USB device in x86-64 UEFI mode with Secure Boot off. The menu
-offers graphical, text and serial text installation. On a shared ESP, keep
-the existing files. xp puts Limine at /EFI/ix/ix.efi (/boot/EFI/ix/ix.efi
-when mounted at /boot). It writes a systemd-boot entry, tries to register
-ix after existing firmware options and can add ix to a recognized GRUB
-custom.cfg. If registration needs attention, boot Linux with the ESP
-mounted and run `sudo ../xp/bin/xp boot /boot` from ix, adjusting /boot
-to the actual mount. Select ix in the boot menu.
+## Install from USB
+
+1. Boot the USB in x86-64 UEFI mode with Secure Boot off. Choose **Install
+   ix** for the local screen or **Serial installer** for ttyS0. Press
+   Enter at the ix console. The live Wi-Fi menu is optional.
+2. Pick an unmounted GPT root partition of at least 2 GiB. Choose an empty
+   Btrfs or ext4 filesystem, or a closed LUKS container with an empty
+   filesystem inside. Use a unique GPT partition name such as `ix`. A
+   unique filesystem or LUKS label also works when there is no GPT name.
+   An unformatted Linux partition can be initialized as Btrfs after typing
+   the full ERASE confirmation. Only do this on a partition you can lose.
+3. Pick the shared FAT EFI System Partition. It needs a unique FAT label,
+   for example `EFI`, and about 16 MiB free. Use simple labels with no
+   spaces. Check both paths and type the exact confirmation. For LUKS,
+   enter the existing passphrase when prompted. The installer rejects a
+   nonempty root and refuses to replace an existing `/EFI/ix` directory.
+4. Reboot and remove the USB. Select **ix** in the firmware menu. xp
+   appends ix after existing boot options and writes `loader/entries/ix.conf`
+   for systemd-boot. Limine lives at `/EFI/ix/ix.efi`. A host GRUB with
+   the ESP as its root can include `source /EFI/ix/grub.cfg`. The installer
+   leaves other bootloaders, existing GRUB files and fallback files alone.
+
+The USB and installed boot configurations use labels. The initial RAM disk
+checks for a single matching partition before it unlocks or mounts the
+root. Keep those names unique when attaching additional disks.
 
 ## First boot
 
-ix tries wired DHCP and offers Wi-Fi when it finds a radio without a
-default route. Codex starts on the installed console. Choose device code
-to sign in. Press Ctrl-C for the root shell. Try `wifi scan`,
-`wifi join "SSID"`, `codex login --device-auth` and `codex`.
-Use CODEX=0 on the kernel command line to go straight to the shell.
-Treat the console as privileged. The image carries no account credentials.
+**The installed console has unrestricted root access.** The plain install
+has no login barrier. Agents run with your privileges. No credentials ship
+in the image. After wired DHCP, ix offers Wi-Fi when it detects a radio
+and has no default route. Run `wifi` for a numbered WPA2 Personal network
+picker, `wifi scan` for details, `wifi hidden "SSID"` for a hidden network
+and `wifi down` to disconnect. Passwords stay in memory. Driver and firmware
+coverage is limited. The image includes Intel AX211 SO/GF firmware.
+
+Codex starts automatically on an installed boot. Choose device code to sign
+in from another device, or press Ctrl-C for a shell. Use `codex` to return
+and `CODEX=0` on the kernel command line to skip automatic startup. RAM
+boots and chroots start at a shell.
+
+Run `bootstrap` to rebuild a musl subset, compile TinyCC twice, compare the
+results and build Toybox. `bug` demonstrates the compiler fix. To stage a
+smaller system with the included recipes and seeds, run
+`cd /src/ix && make tiny`. These exercises reuse the supplied Linux image.
+The full Linux build still uses a host toolchain.
 
 ## Build and inspect
 
-`make conveniences` stages the ordered ports from logos in mnt. Inspect
-mnt/etc/ix-ports, mnt/src/ix and mnt/lib/xp. Edit the sibling ../xp checkout
-or set XP=/path/to/xp in ix. Without a sibling, ix uses the checkout
-fetched from logos. Use `make update conveniences` to update fetched sources.
-Set ISO=/path/to/ix.iso to change the output. `make clean` removes the
+`make conveniences` stages the ordered ports in mnt. Inspect
+mnt/etc/ix-ports, mnt/src/ix and mnt/lib/xp. The standard image uses the
+profile in src/sys/xp/media and the compact ix-install wizard. Set
+`ISO=/path/to/ix.iso` to change the output. `make clean` removes the
 default image, package outputs and stage while keeping fetched sources.
 
-The two repositories share xp's bin, libexec and gui. xp/live defines the
-USB system. The graphics and disk utilities run on the host or live Linux.
-The small installer in an ix RAM boot is still available as `xp minimal`.
+Run `tests/installer` with ../xp present to check dispatch and package
+ordering. Install qemu-system-x86, edk2-ovmf and python-pexpect to exercise
+the ISO on disposable VM disks with private EFI variables. Set OVMF_CODE and
+OVMF_VARS to override the Arch firmware paths. These tests install to an
+existing encrypted Btrfs root, existing plain Btrfs root and unformatted
+Linux partition respectively. They check the shared ESP and boot order,
+refuse a nonempty partition and boot the installed system.
 
-Run `tests/installer` with ../xp present to check the Make targets with
-temporary package roots. Run `tests/iso` after building the image to install
-in QEMU with a disposable GPT disk and EFI variables. This requires Python
-with pexpect, QEMU and x86-64 OVMF. Set OVMF_CODE and OVMF_VARS to the
-matching firmware files if QEMU does not bundle them.
+    BOOTSTRAP=1 tests/iso
+    ROOT_MODE=plain WIFI=1 tests/iso
+    ROOT_MODE=blank GRUB=1 tests/iso
+
+The Wi-Fi test runs an access point and DHCP server on two simulated radios
+inside the guest. These tests stop at Codex's sign-in screen and return to
+the shell without logging in.
+The GRUB test starts another read-only EFI drive and sources the installer’s
+`/EFI/ix/grub.cfg` from the disk before booting ix.
+
+
+## Legacy xp interfaces
+
+`make installer` (optionally `UI=tui` or `UI=gui`) launches the sibling
+xp checkout on a running Linux host. `make iso MEDIA=docker` delegates to
+its older Docker image. Those interfaces use xp's original storage policy,
+which can write UUID-based configurations. Use the default `make iso` and
+boot that image for the label-based installer described above.

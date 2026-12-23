@@ -47,7 +47,10 @@ case $job in
     get|update) exit ;;
     clean|distclean)
         rm -rf mnt
-        rm -f build/ix.iso
+        for file in ix.iso ix.iso.sha256; do
+            if [ "$(readlink "$file" 2>/dev/null || :)" = "build/$file" ]; then rm -f "$file"; fi
+        done
+        rm -f build/ix.iso build/ix.iso.sha256
         rmdir build 2>/dev/null || :
         exit ;;
 esac
@@ -74,6 +77,15 @@ case $action in
         fi
         ISO=${ISO:-build/ix.iso}
         case $ISO in /*) ;; *) ISO=$IX/$ISO ;; esac
+        if [ "$action" = iso ]; then
+            case ${MEDIA:-archiso} in
+                archiso)
+                    export XP_SOURCE=$DESTDIR
+                    exec src/sys/xp/make-media "$xp" "$ISO" ;;
+                docker) ;;
+                *) die 'choose MEDIA=archiso or MEDIA=docker' ;;
+            esac
+        fi
         exec make -C "$xp" "$action" IX="$IX" XP_SOURCE="$DESTDIR" ISO="$ISO" ;;
     chroot) exec bin/enter mnt ;;
     again)  exec bin/enter mnt /bin/bootstrap ;;

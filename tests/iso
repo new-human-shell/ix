@@ -1,29 +1,37 @@
 #!/usr/bin/env python3
 """Boot the raw USB image, install to a disposable GPT disk, and boot ix.
 
-Usage: tests/iso [build/ix.iso]
+Usage: tests/iso [build/ix.iso]. Set ROOT_MODE=plain or ROOT_MODE=blank for other roots.
 Requires Python with pexpect, qemu-system-x86_64 and an x86-64 OVMF pair.
 Set OVMF_CODE and OVMF_VARS to override QEMU's bundled firmware.
 """
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 import pexpect
 
+sys.dont_write_bytecode = True
+
 
 def boot(*devices):
+    # Identify both bootable drives to OVMF when testing GRUB on separate media.
+    target = ["-drive", "if=virtio,format=raw,file=disk.raw"]
+    if os.getenv("GRUB"):
+        target = ["-drive", "if=none,id=target,format=raw,file=disk.raw",
+                  "-device", "virtio-blk-pci,drive=target,bootindex=2"]
     vm = pexpect.spawn("qemu-system-x86_64", [
-        "-machine", "q35,accel=kvm:tcg", "-cpu", "max", "-m", "3072",
+        "-machine", "q35,accel=kvm:tcg", "-cpu", "host" if os.access("/dev/kvm", os.W_OK) else "max", "-m", "4096", "-smp", "2",
         "-display", "none", "-monitor", "none", "-no-reboot",
         # Forward Ctrl+C to Codex instead of interrupting QEMU.
         "-chardev", "stdio,id=tty,signal=off", "-serial", "chardev:tty",
         "-drive", "if=pflash,format=raw,readonly=on,file=code.fd",
         "-drive", "if=pflash,format=raw,file=vars.fd",
-        "-drive", "if=virtio,format=raw,file=disk.raw", "-device", "virtio-rng-pci",
+        *target, "-device", "virtio-rng-pci",
         "-nic", "user,model=e1000", *devices,
     ], timeout=180, echo=False, encoding="utf8", codec_errors="replace")
     if os.getenv("VERBOSE"):
@@ -33,96 +41,190 @@ def boot(*devices):
 
 def answer(vm, prompt, text=""):
     vm.expect_exact(prompt)
-    vm.sendline(text)
+    vm.send(text + "\r")
 
 
 def live_shell(vm):
-    answer(vm, "or type shell:", "shell")
+    answer(vm, "Action: ", "s")
     vm.expect_exact("# ")
 
 
 def check(vm, command):
-    vm.sendline(command + ' && echo PASS || echo FAIL')
-    vm.expect(r"\n(PASS|FAIL)\r")
+    vm.sendline(command + " && echo IX-'PASS' || echo IX-'FAIL'")
+    vm.expect(r"IX-(PASS|FAIL)\r")
     if vm.match[1] != "PASS":
         raise RuntimeError(vm.before)
     vm.expect_exact("# ")
 
 
 def install(vm):
-    for label in ("graphical installer", "text installer", "serial text installer"):
-        vm.expect_exact(f"xp ({label})")
-    vm.send("\x1b[B\x1b[B\r")
-    answer(vm, "Root partition device")
-    print("USB booted to the xp text installer", flush=True)
+    vm.expect_exact("Serial installer")
+    vm.expect_exact("automatically in")
+    vm.send("\x1b[B\r")
     live_shell(vm)
-    # All partitioning, formatting and firmware commands run inside the guest.
-    check(vm, r"printf 'label: gpt\nsize=128M,type=U\nsize=3G\n+\n' | sfdisk /dev/vda")
-    check(vm, "udevadm settle && mkfs.fat -F32 /dev/vda1 && mount /dev/vda1 /mnt")
-    check(vm, "mkdir -p /mnt/EFI/nixos /mnt/EFI/wnix /mnt/EFI/BOOT /mnt/loader/entries")
+    print("ix USB booted. Preparing disposable GPT disk", flush=True)
+    # Every command below runs in the VM. The host only supplies regular files.
+    name = ",name=ix" if mode == "luks" else ""
+    check(vm, rf"printf 'label: gpt\nsize=192M,type=U,name=EFI\nsize=4G{name}\ntype=L,name=keep\n' | sfdisk /dev/vda")
+    check(vm, "udevadm settle && mkfs.fat -F32 -n EFI /dev/vda1 && mount -t vfat /dev/vda1 /mnt")
+    check(vm, "mkdir -p /mnt/EFI/{nixos,wnix,BOOT,GRUB,omarchy} /mnt/loader/entries")
     check(vm, "echo original | tee /mnt/EFI/nixos/nixos.efi /mnt/EFI/wnix/wnix.efi "
-              "/mnt/EFI/BOOT/BOOTX64.EFI /mnt/loader/entries/other.conf && "
-              "sha256sum /mnt/EFI/*/* /mnt/loader/entries/* >/tmp/before && umount /mnt")
-    check(vm, "printf test | cryptsetup luksFormat -q --pbkdf pbkdf2 --iter-time 100 /dev/vda3 -")
-    check(vm, "printf test | cryptsetup open /dev/vda3 keep --key-file -")
-    check(vm, "mkfs.ext4 -q /dev/mapper/keep && mount /dev/mapper/keep /mnt && "
-              "echo retained >/mnt/marker && umount /mnt && cryptsetup close keep")
+              "/mnt/EFI/omarchy/boot.efi /mnt/EFI/GRUB/grub.cfg /mnt/EFI/BOOT/BOOTX64.EFI "
+              "/mnt/loader/entries/other.conf && sha256sum /mnt/EFI/*/* /mnt/loader/entries/* "
+              ">/tmp/before && umount /mnt")
+    check(vm, "mkfs.ext4 -L keep -q /dev/vda3 && mount -t ext4 /dev/vda3 /mnt && "
+              "echo retained >/mnt/marker && umount /mnt")
+    if mode == "luks":
+        check(vm, "printf test | cryptsetup luksFormat -q --type luks2 --pbkdf argon2id "
+                  "--pbkdf-memory 65536 --iter-time 150 --label ix /dev/vda2 -")
+        check(vm, "printf test | cryptsetup open /dev/vda2 empty --key-file - && "
+                  "mkfs.btrfs -q -L ix /dev/mapper/empty && "
+                  "blkid -s UUID -o value /dev/mapper/empty > /tmp/rootid && cryptsetup close empty")
+    elif mode == "plain":
+        check(vm, "mkfs.btrfs -q -L ix /dev/vda2 && blkid -s UUID -o value /dev/vda2 > /tmp/rootid")
+    if mode == "luks":
+        check(vm, "test \"$(blkid -p -o value -s PART_ENTRY_NAME /dev/vda2)\" = ix")
     vm.sendline("efibootmgr")
     vm.expect(r"BootOrder: ([0-9A-Fa-f,]+)\r")
     order = vm.match[1]
     answer(vm, "# ", "exit")
-
-    answer(vm, "Root partition device", "/dev/vda2")
-    answer(vm, "EFI System Partition device:", "/dev/vda1")
-    vm.expect(r"(\d+)\. Erase the partition and format it as ext4")
-    answer(vm, "How should xp prepare", vm.match[1])
-    answer(vm, "Keep the existing files", "y")
-    answer(vm, "Existing LUKS data partition", "/dev/vda3")
-    answer(vm, "Mount at", "/home/jason/Desktop")
-    answer(vm, "Existing LUKS data partition")
-    answer(vm, "Type ERASE /dev/vda2", "ERASE /dev/vda2")
+    answer(vm, "Action: ")
+    answer(vm, "Root number", "/dev/vda3")
+    answer(vm, "EFI number", "1")
+    vm.expect_exact("contains existing files")
+    print("Non-empty partition rejected before writes", flush=True)
+    if mode == "blank":
+        live_shell(vm)
+        check(vm, "e2label /dev/vda3 ix")
+        vm.sendline("exit")
+        answer(vm, "Action: ")
+        answer(vm, "Root number", "/dev/vda2")
+        answer(vm, "EFI number", "1")
+        vm.expect_exact("both use LABEL ix")
+        live_shell(vm)
+        check(vm, "e2label /dev/vda3 keep && mount -t vfat /dev/vda1 /mnt && "
+                  "mkdir /mnt/EFI/ix && echo keep >/mnt/EFI/ix/ix.efi && umount /mnt")
+        vm.sendline("exit")
+        answer(vm, "Action: ")
+        answer(vm, "Root number", "/dev/vda2")
+        answer(vm, "EFI number", "1")
+        vm.expect_exact("EFI/ix already exists")
+        live_shell(vm)
+        check(vm, "mount -t vfat /dev/vda1 /mnt && grep -Fx keep /mnt/EFI/ix/ix.efi && "
+                  "rm /mnt/EFI/ix/ix.efi && rmdir /mnt/EFI/ix && umount /mnt")
+        vm.sendline("exit")
+        print("Duplicate labels and occupied EFI/ix rejected before formatting", flush=True)
+    answer(vm, "Action: ")
+    answer(vm, "Root number", "/dev/vda2")
+    answer(vm, "EFI number", "1")
+    confirm = ("ERASE " if mode == "blank" else "") + "/dev/vda2"
+    answer(vm, "Type " + confirm + " to install", confirm)
+    if mode == "luks":
+        answer(vm, "Enter passphrase for /dev/vda2:", "test")
     vm.expect_exact("ix installed.")
     live_shell(vm)
-    check(vm, "mount /dev/vda1 /mnt && sha256sum -c /tmp/before && "
+    check(vm, "mount -t ext4 /dev/vda3 /mnt && grep -Fx retained /mnt/marker && umount /mnt")
+    check(vm, "mount -t vfat /dev/vda1 /mnt && sha256sum -c /tmp/before && "
               "test -s /mnt/EFI/ix/ix.efi && grep -Fx 'efi /EFI/ix/ix.efi' "
-              "/mnt/loader/entries/ix.conf && umount /mnt")
+              "/mnt/loader/entries/ix.conf && grep -F 'chainloader /EFI/ix/ix.efi' "
+              "/mnt/EFI/ix/grub.cfg && grep -F -- \"--label --set=root 'EFI'\" /mnt/EFI/ix/grub.cfg && "
+              "! grep -i uuid /mnt/EFI/ix/{grub.cfg,limine.conf}")
+    if mode == "luks":
+        check(vm, "test -s /mnt/EFI/ix/initrd && grep -F 'xp.luks=PARTLABEL=ix' /mnt/EFI/ix/limine.conf")
+    else:
+        check(vm, "test -s /mnt/EFI/ix/initrd && grep -F 'root=LABEL=ix' /mnt/EFI/ix/limine.conf")
+    if os.getenv("WIFI"):
+        check(vm, "sed -i 's/hwsim.radios=0/hwsim.radios=2/g' /mnt/EFI/ix/limine.conf")
+    check(vm, "umount /mnt")
+    if mode == "luks":
+        check(vm, "printf test | cryptsetup open /dev/vda2 verify --key-file - && "
+                  "blkid -s UUID -o value /dev/mapper/verify | grep -Fx -f /tmp/rootid && cryptsetup close verify")
+    if mode == "plain":
+        check(vm, "blkid -s UUID -o value /dev/vda2 | grep -Fx -f /tmp/rootid")
     vm.sendline("efibootmgr")
     vm.expect(r"BootOrder: " + order + r",([0-9A-Fa-f]{4})\r")
     number = vm.match[1]
     vm.expect_exact(f"Boot{number}* ix\t")
     vm.expect_exact(r"\EFI\ix\ix.efi")
     vm.expect_exact("# ")
-    check(vm, "efibootmgr -n " + number)
-    print("ESP and boot order preserved, booting the new ix entry once", flush=True)
+    if not os.getenv("GRUB"):
+        check(vm, "efibootmgr -n " + number)
+    print("ESP and boot order preserved, booting the installed ix", flush=True)
     vm.sendline("sync && reboot -f")
     vm.expect(pexpect.EOF)
 
 
 def verify(vm, ports):
+    if os.getenv("GRUB"):
+        vm.expect_exact("Loading the ix GRUB entry")
     # Limine positions each character separately over serial.
     vm.expect(r"(?:\x1b\[[0-9;]+[Hm])*".join(map(re.escape, "ix (serial)")))
     vm.send("\x1b[B\r")
-    answer(vm, "Enter passphrase for /dev/vda3:", "test")
+    if mode == "luks":
+        answer(vm, "Enter passphrase for /dev/vda2:", "test")
     vm.expect(r"Lease of [0-9.]+ obtained")
     vm.expect_exact("Sign in with Device Code")
-    print("Wired DHCP succeeded and Codex opened its sign-in screen", flush=True)
-    # Wait until the terminal finishes drawing the menu and enables input.
+    print("Installed disk booted with wired DHCP and Codex sign-in", flush=True)
     vm.expect_exact("\x1b[?2026l")
     vm.sendcontrol("c")
     if vm.expect_exact(["ix # ", pexpect.TIMEOUT], timeout=3):
         vm.sendcontrol("c")
         vm.expect_exact("ix # ", timeout=10)
-    vm.sendline("cat /home/jason/Desktop/marker /etc/ix-ports && codex --version")
-    vm.expect_exact("\nretained\r")
+    vm.sendline("cat /etc/ix-ports && codex --version")
+    vm.expect_exact("\nsys/toybox\r")
     vm.expect(r"\n(codex-cli [0-9.]+)\r")
-    if vm.before.split() != ports:
+    if ["sys/toybox", *vm.before.split()] != ports:
         raise RuntimeError("Installed /etc/ix-ports differs from logos: " + vm.before)
-    version = vm.match[1]
-    vm.sendline("xp --help")
-    vm.expect_exact("xp boot ESP_MOUNT")
-    vm.sendline("codex sandbox -- /bin/sh -c 'echo sandbox-ok'")
-    vm.expect_exact("\nsandbox-ok\r")
-    print(f"Installed disk booted with existing LUKS data, {len(ports)} ports and {version}")
+    vm.expect_exact("ix # ")
+    check(vm, "grep -F 'LABEL=EFI /boot' /etc/fstab && ! grep -i uuid /etc/fstab /proc/cmdline")
+    if mode == "luks":
+        check(vm, "grep -F 'ix-root PARTLABEL=ix none luks' /etc/crypttab")
+    else:
+        check(vm, "grep -F 'LABEL=ix / btrfs' /etc/fstab")
+    check(vm, "nix --version && test -f /src/ix/logos && test -f /src/ix/sources.sha256 && "
+              "test -s /etc/cert.pem && test -x /bin/wifi")
+    check(vm, "codex sandbox -- /bin/sh -c 'echo sandbox-ok' | grep sandbox-ok")
+    check(vm, "xp --help | grep 'xp boot ESP_MOUNT'")
+    check(vm, "cd /src/ix && make tiny && test -x mnt/bin/box && test -s mnt/boot/linux")
+    print("Verified twelve ix ports, Nix, Codex sandbox and a seeded tiny build", flush=True)
+    if os.getenv("BOOTSTRAP"):
+        check(vm, "bootstrap > /tmp/build.log 2>&1 && grep 'Hello from the new shell' /tmp/build.log")
+        print("TinyCC rebuilt itself twice, then compiled a working Toybox", flush=True)
+    if os.getenv("WIFI"):
+        from wireless import verify_wifi
+        verify_wifi(vm)
+        print("Connected to a virtual WPA2 network and obtained a DHCP lease", flush=True)
+
+
+mode = os.getenv("ROOT_MODE", "luks")
+if mode not in ("luks", "plain", "blank"):
+    sys.exit("ROOT_MODE must be luks, plain or blank")
+
+
+def grub_usb():
+    if not os.getenv("GRUB"):
+        return ()
+    # A separate, read-only UEFI drive emulates the host's GRUB. Only the
+    # installer can have published the menu body on the disposable ESP.
+    Path("grub/EFI/BOOT").mkdir(parents=True)
+    Path("grub.cfg").write_text("""
+insmod part_gpt
+insmod fat
+insmod chain
+insmod search_label
+serial --speed=115200
+terminal_input serial
+terminal_output serial
+echo 'Loading the ix GRUB entry'
+search --label --no-floppy --set=root EFI
+set timeout=0
+source /EFI/ix/grub.cfg
+""")
+    subprocess.run(["grub-mkstandalone", "-O", "x86_64-efi", "--disable-shim-lock",
+                    "--locales=", "--fonts=", "--themes=", "-o", "grub/EFI/BOOT/BOOTX64.EFI",
+                    "boot/grub/grub.cfg=grub.cfg"], check=True)
+    return ("-device", "qemu-xhci", "-drive", "if=none,id=grub,format=raw,readonly=on,file=fat:ro:grub",
+            "-device", "usb-storage,drive=grub,bootindex=1")
 
 
 def main():
@@ -132,21 +234,22 @@ def main():
     logos = Path(__file__).resolve().parents[1] / "logos"
     ports = [line.split()[0] for line in logos.read_text().splitlines()
              if line.split("#")[0].strip()][:len("conveniences")]
-    qemu = shutil.which("qemu-system-x86_64") or sys.exit("Install qemu-system-x86_64")
-    share = Path(qemu).resolve().parents[1] / "share/qemu"
-    code = Path(os.environ.get("OVMF_CODE", share / "edk2-x86_64-code.fd")).resolve(strict=True)
-    nvram = Path(os.environ.get("OVMF_VARS", share / "edk2-i386-vars.fd")).resolve(strict=True)
+    if not shutil.which("qemu-system-x86_64"):
+        sys.exit("Install qemu-system-x86_64")
+    share = Path("/usr/share/edk2/x64")
+    code = Path(os.environ.get("OVMF_CODE", share / "OVMF_CODE.4m.fd")).resolve(strict=True)
+    nvram = Path(os.environ.get("OVMF_VARS", share / "OVMF_VARS.4m.fd")).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="ix-test-") as work:
         os.chdir(work)
         Path("usb.iso").symlink_to(image)
         Path("code.fd").symlink_to(code)
         shutil.copyfile(nvram, "vars.fd")
         with open("disk.raw", "xb") as disk:
-            disk.truncate(4 * 1024**3)
+            disk.truncate(8 * 1024**3)
         with boot("-device", "qemu-xhci", "-drive", "if=none,id=usb,format=raw,readonly=on,file=usb.iso",
                   "-device", "usb-storage,drive=usb,bootindex=1") as vm:
             install(vm)
-        with boot() as vm:
+        with boot(*grub_usb()) as vm:
             verify(vm, ports)
 
 

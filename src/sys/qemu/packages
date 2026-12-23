@@ -1,5 +1,5 @@
 community/qemu-11.0.5-r0
-main/glib-2.88.4-r0
+main/glib-2.88.4-r1
 main/libffi-3.8.3-r0
 main/libintl-1.0-r0
 main/libmount-2.42.3-r1
@@ -33,7 +33,7 @@ main/snappy-1.2.2-r0
 main/libstdc++-15.2.0-r5
 main/libgcc-15.2.0-r5
 community/vde2-libs-2.3.3-r7
-main/xen-libs-4.21.3-r1
+main/xen-libs-4.21.3-r4
 main/musl-1.2.6-r3
 main/libidn2-2.3.8-r0
 main/libunistring-1.4.2-r0
