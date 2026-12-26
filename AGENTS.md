@@ -1,6 +1,7 @@
 # ix
 
 - Use master for new repositories and as the pull request base. Run `git init` without a branch flag.
+- Each line of `logos` is `port URL` with one space. No hashes, commit IDs or comments.
 - `logos` orders the ports. The length of each system name selects a prefix. Keep name validation in `bin/goals` and compute the count in the Makefile. `conveniences` ends with `sys/xp`.
 - Keep the short README intact. Document installer commands and extensions in `src/sys/xp/README`. Preserve the recipes and seed data under `/src/ix` so a running ix can rebuild itself.
 - `xp` owns the host and live interfaces, disk operations, initramfs and EFI registration. Stage its current scripts at install time, even on a cached build. Pass an absolute `XP_SOURCE` to xp when ix has staged the tree. This avoids a second prepare that would replace `mnt`.

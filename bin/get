@@ -28,7 +28,7 @@ mkdir -p src
 tmp=$(mktemp -d src/.get.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 tree=$tmp/tree
-if [ "$1" = sys/xp ]; then
+if [ "${url%.git}" != "$url" ]; then
     git clone -q --depth 1 "$url" "$tree"
 else
     digest=$(awk -v p="$1" '$2 == p { print $1 }' "$IX/sources.sha256")
